@@ -18,6 +18,8 @@ internal static class WardrobeLocationPolicy
         ?new[]{use==14?"inside":"district"}.Concat(district==null?Array.Empty<string>():new[]{district}).Append("housing").ToArray()
         :[];
 
+    internal static bool Zone(uint use)=>use is 1 or 49 || FieldOperation(use);
+
     internal static bool FieldOperation(uint use)=>use is 41 or 48 or 61;
 
     // All characters migrate together. Removed or conflicting rules are retained for review.

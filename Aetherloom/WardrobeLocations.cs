@@ -78,7 +78,7 @@ internal sealed class WardrobeLocations(ExcelSheet<ClassJob> jobSheet,ExcelSheet
         foreach(var key in new[]{"housing","district","inside","properties","mine","personal","apartment","fc-properties","fc","chambers"})Add("Housing",key,labels[key]);
         foreach(var t in districts)Add("Housing","territory:"+t.RowId,t.PlaceName.Value.Name.ExtractText());
         // One selectable zone per named territory, independent of instance number.
-        var zones=sheet.Where(t=>t.IsInUse && (t.TerritoryIntendedUse.RowId==1 || WardrobeLocationPolicy.FieldOperation(t.TerritoryIntendedUse.RowId)) && t.PlaceName.RowId!=0)
+        var zones=sheet.Where(t=>t.IsInUse && WardrobeLocationPolicy.Zone(t.TerritoryIntendedUse.RowId) && t.PlaceName.RowId!=0)
             .GroupBy(t=>t.PlaceName.RowId).ToDictionary(g=>g.Key,g=>g.Min(t=>t.RowId));
         foreach(var t in sheet)
         {
@@ -105,12 +105,12 @@ internal sealed class WardrobeLocations(ExcelSheet<ClassJob> jobSheet,ExcelSheet
                     aliases[hub]=hub;
                     if(use!=2)canonical=hub;
                 }
-                if(zones.TryGetValue(t.PlaceName.RowId,out var zone) && (use==1 || WardrobeLocationPolicy.FieldOperation(use)))
+                if(zones.TryGetValue(t.PlaceName.RowId,out var zone) && WardrobeLocationPolicy.Zone(use))
                 {
                     canonical="territory:"+zone;
-                    Add("Zone",canonical,t.PlaceName.Value.Name.ExtractText());chain.Add(canonical);
+                    Add("Zone",canonical,use==49?"Island Sanctuary":t.PlaceName.Value.Name.ExtractText());chain.Add(canonical);
                 }
-                if((housing || use is 0 or 1 or 2 or 23 || WardrobeLocationPolicy.FieldOperation(use)) && t.PlaceNameRegion.RowId is not (0 or 2405))
+                if((housing || use is 0 or 2 or 23 || WardrobeLocationPolicy.Zone(use)) && t.PlaceNameRegion.RowId is not (0 or 2405))
                 {
                     var region="region:"+t.PlaceNameRegion.RowId;
                     Add("Region",region,t.PlaceNameRegion.Value.Name.ExtractText());chain.Add(region);aliases[region]=region;

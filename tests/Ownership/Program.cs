@@ -208,6 +208,10 @@ Demand(WardrobeLocationPolicy.HousingChain(14,null).SequenceEqual(new[]{"inside"
 var remodelledHall=WardrobeLocationPolicy.PropertyChain("fc").Concat(WardrobeLocationPolicy.HousingChain(14,null)).Append("any").ToArray();
 var fcRules=new JObject{["any|job:21"]=regional.ToString(),["properties|any"]=cityWar.ToString()};
 Demand(WardrobeAssignment.Winner(fcRules,remodelledHall,warrior,Visible)?.Design==cityWar,"My and FC properties overrides the job outfit in a remodelled FC hall");
+Demand(WardrobeLocationPolicy.Zone(49) && WardrobeLocationPolicy.Zone(1) && WardrobeLocationPolicy.Zone(61)
+    && !WardrobeLocationPolicy.Zone(4),"Zone includes Island Sanctuary and field operations without ordinary duties");
+var islandRules=new JObject{["any|job:21"]=regional.ToString(),["territory:1055|any"]=cityWar.ToString()};
+Demand(WardrobeAssignment.Winner(islandRules,["territory:1055","any"],warrior,Visible)?.Design==cityWar,"Island Sanctuary overrides a job-only assignment");
 var housingPriorities=new[]{"personal","mine","properties","inside","territory:339","housing","region:22","any"};
 var priorityRules=new JObject();
 for(int i=housingPriorities.Length-1;i>=0;i--)

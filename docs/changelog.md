@@ -1,1 +1,1 @@
-Fix personal and FC property assignments inside remodelled housing interiors with no territory display name. Preserve housing detection before label filtering and log resolved location chains for assignment diagnostics.
+Add Island Sanctuary to Zone assignments, with the normal specific-zone priority over job-only outfits.
