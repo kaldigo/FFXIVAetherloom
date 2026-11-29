@@ -66,8 +66,8 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
             {Finish("Plate copy stopped because the editor closed or the selected plate changed. Review any edits already made.");return;}
             if(index>=requests.Length)
             {
-                Finish($"Copied {copied} slots to glamour plate {plate+1}. Review it and click Save in game."
-                    +(skipped.Count==0?"":" Skipped: "+string.Join("; ",skipped)));
+                log.Information($"Copied {copied} slots to glamour plate {plate+1}.");
+                Finish(skipped.Count==0?"":"Could not copy everything to the glamour plate: "+string.Join("; ",skipped)+".");
                 return;
             }
             var request=requests[index];
@@ -90,7 +90,7 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
                 if(!request.ApplyItem && WardrobePlatePlan.BaseItem(current.ItemId)!=wanted)
                 {Skip(request,"dye-only slot does not match the item on the plate");return;}
                 var sources=Sources(agent,request.Index,wanted);
-                byte first=request.ApplyDye?request.First:current.StainIds[0],second=request.ApplyDye?request.Second:current.StainIds[1];
+                byte first=request.ApplyDye?request.First:CurrentDye(current,0),second=request.ApplyDye?request.Second:CurrentDye(current,1);
                 var source=WardrobePlatePlan.Choose(wanted,first,second,sources);
                 if(source==null){Skip(request,"item is not on the plate or in the dresser/armoire");return;}
                 var best=source.Value;
@@ -188,7 +188,7 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
     private void Advance(bool success){if(success)copied++;index++;attempts=0;}
     private void Finish(string message)
     {
-        requests=null;var callback=finished;finished=null;log.Information(message);callback?.Invoke(message);
+        requests=null;var callback=finished;finished=null;if(message.Length>0)log.Warning(message);callback?.Invoke(message);
     }
     public void Dispose(){framework.Update-=Update;requests=null;finished=null;}
 }

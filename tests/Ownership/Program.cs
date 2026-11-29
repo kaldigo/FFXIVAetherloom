@@ -219,6 +219,15 @@ Demand(nativeRequests.Single(p=>p.Slot=="OffHand") is {Item:0,ApplyItem:true},"E
 Demand(nativeRequests.Single(p=>p.Slot=="Head") is {Item:0,ApplyItem:true} && !nativeRequests.Any(p=>p.Slot=="Hands"),"Plate copy keeps explicit empty slots and omits disabled slots");
 Demand(nativeRequests.Single(p=>p.Slot=="RFinger").Index==10 && nativeRequests.Single(p=>p.Slot=="LFinger").Index==11,"Native plate rings map to their proper sides");
 Demand(nativeRequests.Single(p=>p.Slot=="Body") is {ApplyItem:true,ApplyDye:false} && nativeRequests.Length==6,"Plate copy preserves item/dye flags and excludes appearance");
+foreach(byte valuable in new byte[]{101,102,103})
+{
+    var dyeChoices=new[]{new PlateSource(0,0,100,0,3),new PlateSource(1,7,100,valuable,0)};
+    Demand(WardrobePlatePlan.Choose(100,valuable,3,dyeChoices) is {Kind:1,SourceId:7},"Preserve an existing valuable dye before an ordinary dye");
+    Demand(WardrobePlatePlan.Choose(100,valuable,0,new[]{new PlateSource(0,0,100,0,0),new PlateSource(1,8,100,valuable,3)}) is {Kind:1},"An unstained match must not outweigh preservation of a valuable dye");
+}
+Demand(WardrobePlatePlan.Choose(100,101,102,new[]{new PlateSource(0,0,100,101,0),new PlateSource(1,9,100,101,102)}) is {SourceId:9},"Preserve both valuable channels when a matching copy exists");
+Demand(WardrobePlatePlan.Choose(100,0,3,new[]{new PlateSource(0,0,100,0,0),new PlateSource(1,8,100,4,3)}) is {Kind:1},"Prefer an actual ordinary dye match to an unstained channel");
+Demand(WardrobePlatePlan.Choose(100,104,3,new[]{new PlateSource(0,0,100,0,3),new PlateSource(1,8,100,104,0)}) is {Kind:0},"Valuable-dye priority applies only to the agreed three dyes");
 var shieldOnly=(JObject)nativePlan.DeepClone();shieldOnly["Equipment"]!["MainHand"]!["Apply"]=false;shieldOnly["Equipment"]!["MainHand"]!["ApplyStain"]=false;
 Demand(WardrobePlatePlan.Build(shieldOnly,"MainHand",(_,_)=>new JObject{["ItemId"]=44,["Apply"]=true}).Single(p=>p.Slot=="OffHand").Item==44,"Paired shield can be copied independently of a disabled main hand");
 var plateSources=new[]{new PlateSource(0,0,100,0,0),new PlateSource(1,4,1000100,3,4),new PlateSource(2,9,100,0,0)};

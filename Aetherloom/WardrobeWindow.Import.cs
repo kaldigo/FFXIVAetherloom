@@ -39,7 +39,7 @@ internal sealed partial class WardrobeWindow
                 loading = LoadCollection(WardrobeImport.CollectionId(url));
             ImportStatus = fromPlates ? "Reading Glamaholic library…" : "Loading Eorzea Collection outfit…";
         }
-        catch (Exception ex) { ImportStatus = ex.Message; }
+        catch (Exception ex) { ImportStatus = "Import failed."; Message=ex.Message; }
     }
 
     private async Task<WardrobeImport> LoadCollection(uint id)
@@ -115,7 +115,8 @@ internal sealed partial class WardrobeWindow
     {
         loading=null;
         importing=null;
-        ImportStatus=$"Import stopped after {created} new design(s). {reason}";
+        ImportStatus=$"Import stopped after {created} new design(s).";
+        Message=reason;
     }
 
     public void DisposeImports() => importHttp.Dispose();

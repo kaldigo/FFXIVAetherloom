@@ -20,6 +20,11 @@ internal static class WardrobePlatePlan
     }
     internal static uint BaseItem(uint item)=>item%500_000;
     internal static PlateSource? Choose(uint item,byte first,byte second,IEnumerable<PlateSource> sources)
-        =>sources.Where(s=>BaseItem(s.Item)==item).OrderByDescending(s=>(s.First==first?1:0)+(s.Second==second?1:0))
+        =>sources.Where(s=>BaseItem(s.Item)==item)
+            .OrderByDescending(s=>(Valuable(first) && s.First==first?1:0)+(Valuable(second) && s.Second==second?1:0))
+            .ThenByDescending(s=>(first!=0 && s.First==first?1:0)+(second!=0 && s.Second==second?1:0))
+            .ThenByDescending(s=>(s.First==first?1:0)+(s.Second==second?1:0))
             .ThenBy(s=>s.Kind).Select(s=>(PlateSource?)s).FirstOrDefault();
+    // Match Glamaholic's preservation priority rather than using live market prices.
+    private static bool Valuable(byte stain)=>stain is 101 or 102 or 103;
 }

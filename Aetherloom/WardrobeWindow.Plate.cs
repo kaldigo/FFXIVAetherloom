@@ -16,7 +16,7 @@ internal sealed partial class WardrobeWindow
                 && WardrobeWeapons.OffCategory(row.ItemUICategory.RowId)!=0?PairedOff(design,key,main):null;
         });
         if(requests.Length==0){Message="This design has no enabled gear or dye slots to copy.";return;}
-        Message="Copying to the open glamour plate...";
+        Message="";
         plates.Start(requests,message=>Message=message);
     }
 }

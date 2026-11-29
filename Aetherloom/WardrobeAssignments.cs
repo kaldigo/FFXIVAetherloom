@@ -87,7 +87,7 @@ internal sealed class WardrobeAssignments : IDisposable
         void Retry(string error)
         {
             nextCheck=now+2500;
-            if(lastError!=error)log.Warning($"Wardrobe assignment is waiting: {error}");
+            if(lastError!=error){log.Warning($"Wardrobe assignment is waiting: {error}");window.ReportError("Could not apply wardrobe assignment: "+error);}
             lastError=error;
         }
     }

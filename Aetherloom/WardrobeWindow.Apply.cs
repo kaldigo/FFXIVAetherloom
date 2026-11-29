@@ -95,6 +95,7 @@ internal sealed partial class WardrobeWindow
             if(changed)Write();
             equipmentCharacter=ownership.Character;followedEquipment=OccupiedMask(equipped);pendingEquipment=null;
             result=skipped.Count==0?"Design applied.":"Skipped for ownership: "+string.Join(", ",skipped.Select(key=>Labels.GetValueOrDefault(key,key)))+".";
+            if(skipped.Count>0 && (!manual || equipmentOnly))ReportError(result);
             return true;
         }
         catch(Dalamud.Plugin.Ipc.Exceptions.IpcError)

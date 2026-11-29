@@ -1,1 +1,1 @@
-Add an Aetherloom shortcut above the native glamour plate window. The button follows the window, stays clear of Glamaholic on the left, and opens the wardrobe directly.
+Preserve valuable dyes when choosing existing plate, dresser and armoire copies, following Glamaholic's priority for Pure White, Jet Black and Pastel Pink. Keep pending dye choices when copying without a dye override. Send errors and skipped-copy details to chat; remove routine success/progress notifications and the message footer from the design list.

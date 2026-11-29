@@ -19,14 +19,14 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface plugin, ICommandManager commands, IFramework framework,
         IPlayerState player, IClientState client, IDataManager data, IPluginLog log,
-        IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, ITextureProvider textures)
+        IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, ITextureProvider textures, IChatGui chat)
     {
         this.plugin = plugin;
         this.commands = commands;
         ownership = new(framework, player, client, plugin, data, log, gameGui, addons);
         preview = new(framework, gameGui, conditions, objects, addons, log, data, textures);
         plates = new(framework, gameGui, data, log);
-        window = new(plugin, data, ownership, preview, textures, objects, plates);
+        window = new(plugin, data, ownership, preview, textures, objects, plates, chat);
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.DesignItemEndpoint).RegisterFunc(window.GetDesignItemIds);
         plugin.GetIpcProvider<bool>("Aetherloom.GetAssignmentMode").RegisterFunc(()=>window.AssignmentMode);
         plugin.GetIpcProvider<bool,bool>("Aetherloom.SetAssignmentMode").RegisterFunc(mode=>window.AssignmentMode=mode);

@@ -21,6 +21,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public ImTextureID? HeaderMark => textures.GetFromManifestResource(typeof(WardrobeWindow).Assembly, "Aetherloom.mark.png").GetWrapOrDefault()?.Handle;
     private readonly IObjectTable objects;
     private readonly WardrobeOwnership ownership;
+    private readonly IChatGui chat;
     private readonly WardrobePlateWriter plates;
     private readonly CharacterPreview preview;
     private readonly WardrobeLayout layout;
@@ -44,15 +45,27 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private static readonly Dictionary<string,string> Labels=new(){["MainHand"]="Main hand",["OffHand"]="Off hand",["Ears"]="Earrings",["Neck"]="Necklace",["Wrists"]="Bracelets",["RFinger"]="Right ring",["LFinger"]="Left ring"};
     public Guid Selected {get;private set;}
     public string Title=>library.GetValueOrDefault(Selected)?.Name??"";
-    public string Message {get;private set;}="";
+    // Keep the last failure for import handling and suppress repeated automatic errors.
+    private string message="";
+    public string Message
+    {
+        get=>message;
+        private set
+        {
+            if(message==value)return;
+            message=value;
+            if(value.Length>0)chat.PrintError("[Aetherloom] "+value);
+        }
+    }
+    internal void ReportError(string error)=>Message=error;
     public string[] Tags=>library.GetValueOrDefault(Selected)?.Tags??[];
     private JObject Plans= new();
     private JObject assignments=new();
     public IEnumerable<WardrobeDye> Dyes=>dyes;
-    public WardrobeWindow(IDalamudPluginInterface plugin,IDataManager data,WardrobeOwnership ownership,CharacterPreview preview,ITextureProvider textures,IObjectTable objects,WardrobePlateWriter plates)
+    public WardrobeWindow(IDalamudPluginInterface plugin,IDataManager data,WardrobeOwnership ownership,CharacterPreview preview,ITextureProvider textures,IObjectTable objects,WardrobePlateWriter plates,IChatGui chat)
         :base("Aetherloom",WindowShell.HostFlags)
     {
-        this.plates=plates;locations=new(data);this.plugin=plugin;this.data=data;this.ownership=ownership;this.preview=preview;this.textures=textures;this.objects=objects;
+        this.chat=chat;this.plates=plates;locations=new(data);this.plugin=plugin;this.data=data;this.ownership=ownership;this.preview=preview;this.textures=textures;this.objects=objects;
         Size=new Vector2(1180,730);SizeCondition=ImGuiCond.FirstUseEver;
         SizeConstraints=new WindowSizeConstraints{MinimumSize=new(1000,500),MaximumSize=new(float.MaxValue)};
         file=Path.Combine(plugin.GetPluginConfigDirectory(),"wardrobe-plans.json");

@@ -314,7 +314,6 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
                 Drag(item);
             }
         }
-        if(wardrobe.Message.Length>0)ImGui.TextWrapped(wardrobe.Message);
     }
     private void LibraryMenu()
     {
@@ -378,7 +377,6 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
                 ImGui.SameLine();if(ImGui.Button("Cancel"))ImGui.CloseCurrentPopup();
             }
         }
-        if(libraryAction!=LibraryAction.Menu && wardrobe.Message.Length>0)ImGui.TextWrapped(wardrobe.Message);
         WorkspaceControls.EndPicker();
     }
 
