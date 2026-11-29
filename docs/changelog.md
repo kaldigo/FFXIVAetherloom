@@ -1,1 +1,1 @@
-Split the gear picker action into Empty slot and Invisible. Empty slot shows your equipped gear and releases prior design overrides; Invisible selects the matching Emperor's New item with normal ownership checks. Explicitly emptied slots clear their native plate image. Follow equipped item and dye changes so empty design slots continue to show the current gear.
+Route Aetherloom errors through Dalamud's configured plugin chat channel instead of the PrintError shortcut. Keep error coloring, the Aetherloom prefix, and error-only notifications.

@@ -3,6 +3,8 @@ using System.IO;
 using System.Numerics;
 using AetherglassUI;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Text;
+using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
@@ -54,7 +56,11 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         {
             if(message==value)return;
             message=value;
-            if(value.Length>0)chat.PrintError("[Aetherloom] "+value);
+            if(value.Length>0)chat.Print(new XivChatEntry
+            {
+                Type=plugin.GeneralChatType,
+                Message=new SeStringBuilder().AddUiForeground("[Aetherloom] "+value,17).Build(),
+            });
         }
     }
     internal void ReportError(string error)=>Message=error;
