@@ -68,7 +68,7 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
             {
                 log.Information($"Copied {copied} slots to glamour plate {plate+1}.");
                 if(skipped.Count>0)log.Debug("Skipped plate slots or dyes: "+string.Join("; ",skipped));
-                Finish(failures.Count==0?"":"Glamour plate copy failed: "+string.Join("; ",failures)+".");
+                Finish(failures.Count+skipped.Count==0?"":"Glamour plate copy incomplete: "+string.Join("; ",failures.Concat(skipped))+".");
                 return;
             }
             var request=requests[index];

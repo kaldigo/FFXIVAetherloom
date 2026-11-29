@@ -1,1 +1,1 @@
-Keep ownership skips, unavailable plate items and dyes, unsupported slots, empty copy requests, and editor-close cancellations silent. Only actual operation failures are sent to the configured plugin chat channel; expected omissions remain in diagnostic logs.
+Report skipped items and unavailable dyes when copying to a native glamour plate, through the configured plugin chat channel. Keep ownership skips silent for manual character application and automatic glamour assignments. Successful copies and ordinary editor cancellations remain silent.
