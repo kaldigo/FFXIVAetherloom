@@ -13,6 +13,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windows = new("Aetherloom");
     private readonly CharacterPreview preview;
     private readonly WardrobePlateWriter plates;
+    private readonly WardrobePlateShortcut plateShortcut;
     private readonly WardrobeWindow window;
     private readonly WardrobeAssignments assignments;
 
@@ -36,7 +37,9 @@ public sealed class Plugin : IDalamudPlugin
         plugin.GetIpcProvider<bool>("Aetherloom.RevertAll").RegisterFunc(window.RevertAll);
         assignments=new(window,framework,client,objects,conditions,log,plugin);
         windows.AddWindow(window);
+        plateShortcut = new(gameGui, () => { Open(); window.BringToFront(); });
         plugin.UiBuilder.Draw += windows.Draw;
+        plugin.UiBuilder.Draw += plateShortcut.Draw;
         plugin.UiBuilder.OpenMainUi += Open;
         commands.AddHandler("/aetherloom", new CommandInfo((_, _) => Open())
         {
@@ -58,6 +61,7 @@ public sealed class Plugin : IDalamudPlugin
         plugin.GetIpcProvider<bool>("Aetherloom.RevertAll").UnregisterFunc();
         commands.RemoveHandler("/aetherloom");
         plugin.UiBuilder.OpenMainUi -= Open;
+        plugin.UiBuilder.Draw -= plateShortcut.Draw;
         plugin.UiBuilder.Draw -= windows.Draw;
         windows.RemoveAllWindows();
         assignments.Dispose();

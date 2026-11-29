@@ -1,1 +1,1 @@
-Follow physically equipped slots when applying wardrobe designs. Empty gear and accessory slots no longer receive design items or dyes, including with ownership bypass. Removing gear clears its previous Aetherloom appearance; putting it back reapplies the active design in manual or assignment mode while preserving hair, linked bases and other appearance changes.
+Add an Aetherloom shortcut above the native glamour plate window. The button follows the window, stays clear of Glamaholic on the left, and opens the wardrobe directly.
