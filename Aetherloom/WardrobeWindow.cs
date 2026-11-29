@@ -434,7 +434,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public string Availability(uint item)=>ownership.Availability(item);
     public void SetItem(string key,uint id)
     {
-        var slot=Entry(key);slot["ItemId"]=id;slot["Apply"]=true;
+        var slot=Entry(key);slot.Remove("Revert");slot["ItemId"]=id;slot["Apply"]=true;
         if(id==0){slot["Stain"]=0;slot["Stain2"]=0;slot["ApplyStain"]=true;}
         if(key.StartsWith("MainHand"))
         {
@@ -443,8 +443,21 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         }
         Save();
     }
+    public uint InvisibleItem(string key)=>WardrobeSlotActions.InvisibleItem(key);
+    public void SetInvisible(string key)
+    {
+        var id=InvisibleItem(key);if(id==0)return;
+        var slot=Entry(key);slot["Stain"]=0;slot["Stain2"]=0;slot["ApplyStain"]=true;
+        SetItem(key,id);
+    }
+    public void RemoveItem(string key)
+    {
+        WardrobeSlotActions.Remove(Entry(key));
+        if(key.StartsWith("MainHand") && design["PairedOffHands"] is JObject pairs)pairs.Remove(key);
+        Save();
+    }
     public void SetDye(string key,int channel,byte dye){var slot=Entry(key);slot[channel==0?"Stain":"Stain2"]=dye;slot["ApplyStain"]=true;Save();}
-    public void SetApply(string key,bool apply){var entry=Entry(key);entry["Apply"]=apply;entry["ApplyStain"]=apply;Save();}
+    public void SetApply(string key,bool apply){var entry=Entry(key);if(entry.Value<bool>("Revert"))apply=false;entry["Apply"]=apply;entry["ApplyStain"]=apply;Save();}
     public void MainHand(string? remove)
     {
         if(remove==null)Extras["MainHand/"+Guid.NewGuid()]=new JObject();

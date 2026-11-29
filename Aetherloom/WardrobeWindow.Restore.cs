@@ -15,7 +15,7 @@ internal sealed partial class WardrobeWindow
         return new JObject{["Worn"]=item->ItemId!=0,["ItemId"]=item->ItemId==0?0:item->GlamourId!=0?item->GlamourId:item->ItemId,["Stain"]=item->Stains[0],["Stain2"]=item->Stains[1]};
     }
 
-    private ulong? followedEquipment, pendingEquipment;
+    private string? followedEquipment, pendingEquipment;
     private ulong equipmentCharacter;
     private JObject[]? ReadEquipped()
     {
@@ -31,12 +31,8 @@ internal sealed partial class WardrobeWindow
             slots[1]=WardrobeWeapons.EffectiveOffHand(slots[0],slots[1],weapon.ItemUICategory.RowId,weapon.ModelSub!=0);
         return slots;
     }
-    private static ulong OccupiedMask(JObject[] items)
-    {
-        ulong mask=0;
-        for(int i=0;i<items.Length;i++)if(items[i].Value<bool>("Worn"))mask|=1UL<<i;
-        return mask;
-    }
+    private static string EquipmentSignature(JObject[] items)
+        =>string.Join(";",items.Select(item=>$"{item.Value<bool>("Worn")}:{item.Value<uint>("ItemId")}:{item.Value<byte>("Stain")}:{item.Value<byte>("Stain2")}"));
     internal bool FollowEquippedSlots(out string result)
     {
         result="";
@@ -45,7 +41,7 @@ internal sealed partial class WardrobeWindow
         {equipmentCharacter=ownership.Character;followedEquipment=pendingEquipment=null;}
         var items=ReadEquipped();
         if(items==null)return true; // A partially loaded inventory is not an empty outfit.
-        var mask=OccupiedMask(items);
+        var mask=EquipmentSignature(items);
         if(followedEquipment==mask){pendingEquipment=null;return true;}
         if(pendingEquipment!=mask){pendingEquipment=mask;return true;}
         var id=Guid.TryParse(CharacterSettings.Value<string>("ActiveDesign"),out var active) && library.ContainsKey(active)?active:Guid.Empty;

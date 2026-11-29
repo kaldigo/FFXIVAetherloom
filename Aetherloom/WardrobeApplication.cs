@@ -18,6 +18,10 @@ internal static class WardrobeApplication
             // Glamourer validates the two weapons together, even when just one is applied.
             if(key is "MainHand" or "OffHand" && currentGear[key] is JObject weapon)
                 gear[key]=new JObject { ["ItemId"]=weapon["ItemId"]!.DeepClone() };
+            if(slot?.Value<bool>("Revert")==true)
+            {
+                gear[key]??=new JObject();gear[key]!["Revert"]=true;continue;
+            }
             if(emptySlots?.Contains(key)==true)continue;
             if(slot==null || !(slot.Value<bool>("Apply") || slot.Value<bool>("ApplyStain")))continue;
             var id=slot.Value<ulong>("ItemId");
@@ -51,8 +55,10 @@ internal static class WardrobeApplication
             int applied=(piece?.Value<bool>("Apply")==true?1:0)|(piece?.Value<bool>("ApplyStain")==true?2:0);
             int old=previous.Value<int?>(slot)??0;
             bool empty=emptySlots?.Contains(slot)==true;
-            int release=manual && !empty?0:old & ~applied;
-            if(empty)next.Remove(slot);
+            bool removed=piece?.Value<bool>("Revert")==true;
+            piece?.Remove("Revert");
+            int release=removed?3:manual && !empty?0:old & ~applied;
+            if(empty || removed)next.Remove(slot);
             if(release!=0)
             {
                 var equipped=equippedAt(i);if(equipped==null)return false;

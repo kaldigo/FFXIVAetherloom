@@ -47,9 +47,11 @@ internal sealed partial class WardrobeWindow
             if(!equipmentOnly && !ReadBase(plan,out baseLook,out result))return false;
             var composed=EditablePlan(plan);
             var (key,main)=WardrobeWeapons.Hands(composed).FirstOrDefault(h=>Jobs(Resolve(h.Slot.Value<ulong>("ItemId")).Jobs).Contains(job));
+            if(main==null)(key,main)=WardrobeWeapons.Hands(composed).FirstOrDefault(h=>h.Slot.Value<bool>("Revert"));
             var gear=(JObject)composed["Equipment"]!;
             gear.Remove("OffHand");
-            if(main!=null && PairedOff(composed,key,main) is {} off)gear["OffHand"]=off;
+            if(main?.Value<bool>("Revert")==true)gear["OffHand"]=new JObject{["Revert"]=true};
+            else if(main!=null && PairedOff(composed,key,main) is {} off)gear["OffHand"]=off;
             var previous=CharacterSettings["AppliedFields"] as JObject??new JObject();
             if(equipmentOnly)composed["Customize"]=new JObject();
             else
@@ -93,7 +95,7 @@ internal sealed partial class WardrobeWindow
                 {if(active==null)CharacterSettings.Remove("ActiveDesign");else CharacterSettings["ActiveDesign"]=active;changed=true;}
             }
             if(changed)Write();
-            equipmentCharacter=ownership.Character;followedEquipment=OccupiedMask(equipped);pendingEquipment=null;
+            equipmentCharacter=ownership.Character;followedEquipment=EquipmentSignature(equipped);pendingEquipment=null;
             result=skipped.Count==0?"Design applied.":"Skipped for ownership: "+string.Join(", ",skipped.Select(key=>Labels.GetValueOrDefault(key,key)))+".";
             if(skipped.Count>0 && (!manual || equipmentOnly))ReportError(result);
             return true;

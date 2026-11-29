@@ -264,6 +264,28 @@ Demand(WardrobeWeapons.EffectiveOffHand(wornTwin,noOff,84,true).Value<bool>("Wor
 Demand(!WardrobeWeapons.EffectiveOffHand(wornTwin,noOff,2,true).Value<bool>("Worn"),"An unequipped shield remains empty rather than inheriting the main hand");
 Console.WriteLine("Equipped-slot following and appearance preservation passed.");
 
+var clearedSlot=new JObject{["ItemId"]=50,["Apply"]=true,["ApplyStain"]=true,["Stain"]=3};
+WardrobeSlotActions.Remove(clearedSlot);
+Demand(clearedSlot.Value<uint>("ItemId")==0 && !clearedSlot.Value<bool>("Apply") && !clearedSlot.Value<bool>("ApplyStain"),"Empty slot removes the design item and dye overrides");
+var clearedPlan=new JObject{["Equipment"]=new JObject{["Body"]=clearedSlot},["Customize"]=new JObject()};
+foreach(bool clearManually in new[]{false,true})
+{
+    var clearPayload=WardrobeApplication.BuildPlan(new(),playerLook,clearedPlan,["Body"],[],null,_=>false,[],out _);
+    var clearPrior=new JObject{["Body"]=3,["Head"]=1};
+    Demand(WardrobeApplication.PlanRestoration(clearPrior,clearPayload,new(),playerLook,clearManually,_=>new JObject{["ItemId"]=777,["Stain"]=4,["Stain2"]=5},[],out var clearNext,out _),"Explicit empty slot releases old overrides in both modes");
+    Demand(clearPayload["Equipment"]!["Body"]!.Value<uint>("ItemId")==777 && clearPayload["Equipment"]!["Body"]!.Value<byte>("Stain2")==5
+        && clearPayload["Equipment"]!["Body"]!["Revert"]==null && clearNext["Body"]==null,"Empty slot shows equipped gear and dyes without tracking a new design item");
+}
+var clearedNative=WardrobePlatePlan.Build(clearedPlan,"MainHand",(_,_)=>null).Single();
+Demand(clearedNative is {Slot:"Body",Item:0,ApplyItem:true},"An explicitly emptied design slot clears its native plate image");
+Demand(WardrobeSlotActions.InvisibleItem("Body")==10033 && WardrobeSlotActions.InvisibleItem("Head")==10032
+    && WardrobeSlotActions.InvisibleItem("RFinger")==9295 && WardrobeSlotActions.InvisibleItem("LFinger")==9295
+    && WardrobeSlotActions.InvisibleItem("MainHand")==0 && WardrobeSlotActions.InvisibleItem("OffHand")==0,"Invisible picks the matching Emperor item only for supported slots");
+var invisiblePlan=new JObject{["Equipment"]=new JObject{["Body"]=new JObject{["ItemId"]=10033,["Apply"]=true}},["Customize"]=new JObject()};
+var lockedInvisible=WardrobeApplication.BuildPlan(new(),new(),invisiblePlan,["Body"],[],null,_=>false,[],out _);
+Demand(lockedInvisible["Equipment"]!["Body"]==null,"Invisible items still obey ownership restrictions");
+Console.WriteLine("Empty slot versus invisible selection and restoration passed.");
+
 var housingPriorities=new[]{"personal","mine","properties","inside","territory:339","housing","region:22","any"};
 var priorityRules=new JObject();
 for(int i=housingPriorities.Length-1;i>=0;i--)

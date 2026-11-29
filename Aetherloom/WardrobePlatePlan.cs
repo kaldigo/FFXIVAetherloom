@@ -12,11 +12,11 @@ internal static class WardrobePlatePlan
     {
         var main=WardrobeWeapons.Hands(plan).FirstOrDefault(p=>p.Key==hand).Slot;
         var gear=(JObject?)plan["Equipment"]??new();
-        var off=main==null?null:paired(hand,main)??(main.Value<bool>("Apply")?WardrobeWeapons.Empty():null);
+        var off=main==null?null:main.Value<bool>("Revert")?new JObject{["Revert"]=true}:paired(hand,main)??(main.Value<bool>("Apply")?WardrobeWeapons.Empty():null);
         return Slots.Select((slot,index)=>(slot,index,entry:slot=="MainHand"?main:slot=="OffHand"?off:gear[slot] as JObject))
-            .Where(p=>p.entry!=null && (p.entry.Value<bool>("Apply") || p.entry.Value<bool>("ApplyStain")))
+            .Where(p=>p.entry!=null && (p.entry.Value<bool>("Apply") || p.entry.Value<bool>("ApplyStain") || p.entry.Value<bool>("Revert")))
             .Select(p=>new PlateRequest(p.index,p.slot,p.entry!.Value<ulong>("ItemId"),p.entry.Value<byte>("Stain"),p.entry.Value<byte>("Stain2"),
-                p.entry.Value<bool>("Apply"),p.entry.Value<bool>("ApplyStain"))).ToArray();
+                p.entry.Value<bool>("Apply") || p.entry.Value<bool>("Revert"),p.entry.Value<bool>("ApplyStain"))).ToArray();
     }
     internal static uint BaseItem(uint item)=>item%500_000;
     internal static PlateSource? Choose(uint item,byte first,byte second,IEnumerable<PlateSource> sources)

@@ -50,6 +50,9 @@ internal interface IWardrobe
     bool DeleteFolder(string path);
     void EditTags(string[] remove,string? add);
     void SetItem(string key,uint id);
+    void RemoveItem(string key)=>SetItem(key,0);
+    uint InvisibleItem(string key)=>0;
+    void SetInvisible(string key)=>SetItem(key,InvisibleItem(key));
     void SetDye(string key,int channel,byte dye);
     void SetApply(string key,bool apply);
     void MainHand(string? remove);
@@ -630,7 +633,16 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             if(ImGui.Button(mode,new Vector2(segment,0)) && !active){itemFilter=mode;reset=true;}
             if(active)ImGui.PopStyleColor();
         }
-        if(ImGui.Button("Empty slot",new Vector2(-1,0))){wardrobe.SetItem(slot.Key,0);ImGui.CloseCurrentPopup();}
+        bool invisible=wardrobe.InvisibleItem(slot.Key)!=0;
+        float actionWidth=invisible?(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)/2:-1;
+        if(ImGui.Button("Empty slot",new Vector2(actionWidth,0))){wardrobe.RemoveItem(slot.Key);ImGui.CloseCurrentPopup();}
+        if(ImGui.IsItemHovered())ImGui.SetTooltip("Leave this slot empty in the design and show your equipped gear.");
+        if(invisible)
+        {
+            ImGui.SameLine();
+            if(ImGui.Button("Invisible",new Vector2(actionWidth,0))){wardrobe.SetInvisible(slot.Key);ImGui.CloseCurrentPopup();}
+            if(ImGui.IsItemHovered())ImGui.SetTooltip("Hide this slot using the matching Emperor's New item. Ownership rules still apply.");
+        }
         var ownership=wardrobe.OwnershipSnapshot;
         if(reset || (itemFilter!="All" && !ReferenceEquals(ownership,resultOwnership)))
         {
