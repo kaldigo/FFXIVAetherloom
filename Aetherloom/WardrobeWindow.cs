@@ -21,6 +21,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public ImTextureID? HeaderMark => textures.GetFromManifestResource(typeof(WardrobeWindow).Assembly, "Aetherloom.mark.png").GetWrapOrDefault()?.Handle;
     private readonly IObjectTable objects;
     private readonly WardrobeOwnership ownership;
+    private readonly WardrobePlateWriter plates;
     private readonly CharacterPreview preview;
     private readonly WardrobeLayout layout;
     private readonly string file;
@@ -48,10 +49,10 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private JObject Plans= new();
     private JObject assignments=new();
     public IEnumerable<WardrobeDye> Dyes=>dyes;
-    public WardrobeWindow(IDalamudPluginInterface plugin,IDataManager data,WardrobeOwnership ownership,CharacterPreview preview,ITextureProvider textures,IObjectTable objects)
+    public WardrobeWindow(IDalamudPluginInterface plugin,IDataManager data,WardrobeOwnership ownership,CharacterPreview preview,ITextureProvider textures,IObjectTable objects,WardrobePlateWriter plates)
         :base("Aetherloom",WindowShell.HostFlags)
     {
-        locations=new(data);this.plugin=plugin;this.data=data;this.ownership=ownership;this.preview=preview;this.textures=textures;this.objects=objects;
+        this.plates=plates;locations=new(data);this.plugin=plugin;this.data=data;this.ownership=ownership;this.preview=preview;this.textures=textures;this.objects=objects;
         Size=new Vector2(1180,730);SizeCondition=ImGuiCond.FirstUseEver;
         SizeConstraints=new WindowSizeConstraints{MinimumSize=new(1000,500),MaximumSize=new(float.MaxValue)};
         file=Path.Combine(plugin.GetPluginConfigDirectory(),"wardrobe-plans.json");

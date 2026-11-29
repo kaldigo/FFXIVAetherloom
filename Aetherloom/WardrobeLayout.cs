@@ -76,6 +76,9 @@ internal interface IWardrobe
     bool HasCharacter {get;}
     bool BypassOwnership {get;set;}
     void ApplyToCharacter();
+    bool CanCopyPlate=>false;
+    string PlateStatus=>"Open Glamour Plate Creation at a dresser or armoire first.";
+    void CopyToPlate(){}
     ISet<byte> FavoriteDyes {get;}
     void ToggleFavorite(byte id);
     bool? DisplayOption(string key);
@@ -516,7 +519,13 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             ImGui.BeginDisabled(!wardrobe.HasCharacter);
             if(ImGui.Button("Apply to character"))wardrobe.ApplyToCharacter();
             ImGui.EndDisabled();
-            if(Tab=="Gear"){ImGui.SameLine();ImGui.BeginDisabled();ImGui.Button("Copy to glamour plate");ImGui.EndDisabled();}
+            if(Tab is "Gear" or "Accessories")
+            {
+                ImGui.SameLine();ImGui.BeginDisabled(!wardrobe.CanCopyPlate);
+                if(ImGui.Button("Copy to glamour plate"))wardrobe.CopyToPlate();
+                ImGui.EndDisabled();
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))ImGui.SetTooltip(wardrobe.PlateStatus);
+            }
         }
 
     }

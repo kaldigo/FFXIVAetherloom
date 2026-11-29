@@ -212,6 +212,21 @@ Demand(WardrobeLocationPolicy.Zone(49) && WardrobeLocationPolicy.Zone(1) && Ward
     && !WardrobeLocationPolicy.Zone(4),"Zone includes Island Sanctuary and field operations without ordinary duties");
 var islandRules=new JObject{["any|job:21"]=regional.ToString(),["territory:1055|any"]=cityWar.ToString()};
 Demand(WardrobeAssignment.Winner(islandRules,["territory:1055","any"],warrior,Visible)?.Design==cityWar,"Island Sanctuary overrides a job-only assignment");
+var nativePlan=JObject.Parse("""{"Equipment":{"MainHand":{"ItemId":100,"Apply":true,"ApplyStain":true,"Stain":3,"Stain2":4},"Body":{"ItemId":200,"Apply":true,"ApplyStain":false},"Head":{"ItemId":0,"Apply":true},"Hands":{"ItemId":300,"Apply":false,"ApplyStain":false},"RFinger":{"ItemId":401,"Apply":true},"LFinger":{"ItemId":402,"Apply":true}},"AdditionalMainHands":{"MainHand/2":{"ItemId":101,"Apply":true,"ApplyStain":true,"Stain":7,"Stain2":8}},"Customize":{"Hairstyle":{"Value":8,"Apply":true}}}""");
+var nativeRequests=WardrobePlatePlan.Build(nativePlan,"MainHand/2",(_,_)=>WardrobeWeapons.Empty());
+Demand(nativeRequests.Single(p=>p.Slot=="MainHand") is {Item:101,First:7,Second:8},"Plate copy uses the previewed main hand and both dyes");
+Demand(nativeRequests.Single(p=>p.Slot=="OffHand") is {Item:0,ApplyItem:true},"Empty paired shield explicitly clears the native plate slot");
+Demand(nativeRequests.Single(p=>p.Slot=="Head") is {Item:0,ApplyItem:true} && !nativeRequests.Any(p=>p.Slot=="Hands"),"Plate copy keeps explicit empty slots and omits disabled slots");
+Demand(nativeRequests.Single(p=>p.Slot=="RFinger").Index==10 && nativeRequests.Single(p=>p.Slot=="LFinger").Index==11,"Native plate rings map to their proper sides");
+Demand(nativeRequests.Single(p=>p.Slot=="Body") is {ApplyItem:true,ApplyDye:false} && nativeRequests.Length==6,"Plate copy preserves item/dye flags and excludes appearance");
+var shieldOnly=(JObject)nativePlan.DeepClone();shieldOnly["Equipment"]!["MainHand"]!["Apply"]=false;shieldOnly["Equipment"]!["MainHand"]!["ApplyStain"]=false;
+Demand(WardrobePlatePlan.Build(shieldOnly,"MainHand",(_,_)=>new JObject{["ItemId"]=44,["Apply"]=true}).Single(p=>p.Slot=="OffHand").Item==44,"Paired shield can be copied independently of a disabled main hand");
+var plateSources=new[]{new PlateSource(0,0,100,0,0),new PlateSource(1,4,1000100,3,4),new PlateSource(2,9,100,0,0)};
+Demand(WardrobePlatePlan.Choose(100,3,4,plateSources) is {Kind:1,SourceId:4},"Prefer a dresser copy already carrying both dyes, including HQ item IDs");
+Demand(WardrobePlatePlan.Choose(100,0,0,plateSources) is {Kind:0},"Keep the current plate item when it already matches");
+Demand(WardrobePlatePlan.Choose(999,0,0,plateSources)==null,"A missing physical item does not get invented by the native plate copy");
+Console.WriteLine("Native plate planning and source selection passed.");
+
 var housingPriorities=new[]{"personal","mine","properties","inside","territory:339","housing","region:22","any"};
 var priorityRules=new JObject();
 for(int i=housingPriorities.Length-1;i>=0;i--)

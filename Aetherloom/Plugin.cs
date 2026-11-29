@@ -12,6 +12,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WardrobeOwnership ownership;
     private readonly WindowSystem windows = new("Aetherloom");
     private readonly CharacterPreview preview;
+    private readonly WardrobePlateWriter plates;
     private readonly WardrobeWindow window;
     private readonly WardrobeAssignments assignments;
 
@@ -23,7 +24,8 @@ public sealed class Plugin : IDalamudPlugin
         this.commands = commands;
         ownership = new(framework, player, client, plugin, data, log, gameGui, addons);
         preview = new(framework, gameGui, conditions, objects, addons, log, data, textures);
-        window = new(plugin, data, ownership, preview, textures, objects);
+        plates = new(framework, gameGui, data, log);
+        window = new(plugin, data, ownership, preview, textures, objects, plates);
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.DesignItemEndpoint).RegisterFunc(window.GetDesignItemIds);
         plugin.GetIpcProvider<bool>("Aetherloom.GetAssignmentMode").RegisterFunc(()=>window.AssignmentMode);
         plugin.GetIpcProvider<bool,bool>("Aetherloom.SetAssignmentMode").RegisterFunc(mode=>window.AssignmentMode=mode);
@@ -59,6 +61,7 @@ public sealed class Plugin : IDalamudPlugin
         plugin.UiBuilder.Draw -= windows.Draw;
         windows.RemoveAllWindows();
         assignments.Dispose();
+        plates.Dispose();
         window.DisposeImports();
         preview.Dispose();
         ownership.Dispose();

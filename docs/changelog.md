@@ -1,1 +1,1 @@
-Add Island Sanctuary to Zone assignments, with the normal specific-zone priority over job-only outfits.
+Enable Copy to glamour plate for the plate currently being edited at a dresser or armoire. Copy enabled gear and accessories with the previewed main hand and paired off hand, handle both dye channels, report unavailable items and dyes, and stop if the editor closes or changes plate. Review and save the plate in game.
