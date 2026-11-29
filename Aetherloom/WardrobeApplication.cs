@@ -6,7 +6,7 @@ internal static class WardrobeApplication
 {
     internal static JObject BuildPlan(JObject currentGear,JObject currentLook,JObject plan,
         IEnumerable<string> slots,IEnumerable<string> fields,JObject? main,Func<ulong,bool> eligible,
-        List<string> skipped,out bool applyLook)
+        List<string> skipped,out bool applyLook,IReadOnlySet<string>? emptySlots=null)
     {
         var equipment=(JObject)plan["Equipment"]!;
         var appearance=(JObject)plan["Customize"]!;
@@ -18,6 +18,7 @@ internal static class WardrobeApplication
             // Glamourer validates the two weapons together, even when just one is applied.
             if(key is "MainHand" or "OffHand" && currentGear[key] is JObject weapon)
                 gear[key]=new JObject { ["ItemId"]=weapon["ItemId"]!.DeepClone() };
+            if(emptySlots?.Contains(key)==true)continue;
             if(slot==null || !(slot.Value<bool>("Apply") || slot.Value<bool>("ApplyStain")))continue;
             var id=slot.Value<ulong>("ItemId");
             if(!bypass && !eligible(id)){skipped.Add(key);continue;}
@@ -36,9 +37,9 @@ internal static class WardrobeApplication
         return new JObject { ["FileVersion"]=1, ["Customize"]=look, ["Equipment"]=gear };
     }
     // Equipped inventory indices include the unused waist slot at index 5.
-    private static readonly string[] EquippedSlots=["MainHand","OffHand","Head","Body","Hands","","Legs","Feet","Ears","Neck","Wrists","RFinger","LFinger"];
+    internal static readonly string[] EquippedSlots=["MainHand","OffHand","Head","Body","Hands","","Legs","Feet","Ears","Neck","Wrists","RFinger","LFinger"];
     internal static bool PlanRestoration(JObject previous,JObject payload,JObject currentGear,JObject currentLook,
-        bool manual,Func<int,JObject?> equippedAt,IEnumerable<string> appearanceFields,out JObject next,out bool restoreLook,JObject? baseLook=null)
+        bool manual,Func<int,JObject?> equippedAt,IEnumerable<string> appearanceFields,out JObject next,out bool restoreLook,JObject? baseLook=null,IReadOnlySet<string>? emptySlots=null)
     {
         next=manual?(JObject)previous.DeepClone():new JObject();
         restoreLook=false;
@@ -49,7 +50,9 @@ internal static class WardrobeApplication
             var piece=gear[slot] as JObject;
             int applied=(piece?.Value<bool>("Apply")==true?1:0)|(piece?.Value<bool>("ApplyStain")==true?2:0);
             int old=previous.Value<int?>(slot)??0;
-            int release=manual?0:old & ~applied;
+            bool empty=emptySlots?.Contains(slot)==true;
+            int release=manual && !empty?0:old & ~applied;
+            if(empty)next.Remove(slot);
             if(release!=0)
             {
                 var equipped=equippedAt(i);if(equipped==null)return false;

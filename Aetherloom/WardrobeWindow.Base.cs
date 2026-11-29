@@ -101,7 +101,8 @@ internal sealed partial class WardrobeWindow
             if(read!=0){Message=$"Glamourer could not read your character (code {read}).";return false;}
             var code=plugin.GetIpcSubscriber<int,uint,ulong,int>("Glamourer.RevertState").InvokeFunc(player.ObjectIndex,0,6);
             if(code is not (0 or 1)){Message=$"Glamourer could not revert your character (code {code}).";return false;}
-            CharacterSettings.Remove("AppliedFields");
+            CharacterSettings.Remove("AppliedFields");CharacterSettings.Remove("ActiveDesign");
+            followedEquipment=pendingEquipment=null;
             AssignmentMode=false;projection=null;Write();
             return true;
         }

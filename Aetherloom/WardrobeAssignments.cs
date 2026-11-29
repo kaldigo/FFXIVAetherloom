@@ -47,8 +47,15 @@ internal sealed class WardrobeAssignments : IDisposable
             var actor=objects.LocalPlayer;
             var finalized=Interlocked.Exchange(ref finalizedActor,0);
             if(modeRevision!=window.ModeRevision){observed=applied=null;modeRevision=window.ModeRevision;}
-            if(actor==null || condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51]
-                || !window.TryAssignment(actor.ClassJob.RowId,client.TerritoryType,client.MapId,out var target))
+            if(actor==null || condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51])
+            {observed=applied=null;return;}
+            if(!window.AssignmentMode)
+            {
+                observed=applied=null;
+                if(!window.FollowEquippedSlots(out var followError))Retry(followError);
+                return;
+            }
+            if(!window.TryAssignment(actor.ClassJob.RowId,client.TerritoryType,client.MapId,out var target))
             {observed=applied=null;return;}
             var context=$"{window.AssignmentContext}; job {target.Job}; design {target.Design}";
             if(lastContext!=context){log.Information("Wardrobe assignment resolved: "+context);lastContext=context;}
@@ -60,7 +67,11 @@ internal sealed class WardrobeAssignments : IDisposable
                 lastError=null;
                 return;
             }
-            if(applied==target)return;
+            if(applied==target)
+            {
+                if(!window.FollowEquippedSlots(out var followError))Retry(followError);
+                return;
+            }
             var assignment=target;
             if(target.Design==Guid.Empty && !window.HasAppliedFields){applied=target;return;}
             if(window.ApplyDesignToCharacter(assignment.Design,out var result))

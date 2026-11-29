@@ -227,6 +227,34 @@ Demand(WardrobePlatePlan.Choose(100,0,0,plateSources) is {Kind:0},"Keep the curr
 Demand(WardrobePlatePlan.Choose(999,0,0,plateSources)==null,"A missing physical item does not get invented by the native plate copy");
 Console.WriteLine("Native plate planning and source selection passed.");
 
+// Physical equipment emptiness wins over stored ownership and the ownership bypass.
+var followPlan=JObject.Parse("""{"Equipment":{"Head":{"ItemId":99,"Apply":true,"ApplyStain":true},"Body":{"ItemId":50,"Apply":true,"ApplyStain":true},"Ears":{"ItemId":400,"Apply":true}},"Customize":{"Hairstyle":{"Value":22,"Apply":true}}}""");
+var physicalEmpty=new HashSet<string>{"Head","Body","Ears"};
+foreach(bool bypassEmpty in new[]{false,true})
+{
+    followPlan["BypassOwnership"]=bypassEmpty;
+    var constrained=WardrobeApplication.BuildPlan(new(),playerLook,followPlan,["Head","Body","Ears"],["Hairstyle"],null,_=>true,[],out var keepsLook,physicalEmpty);
+    Demand(!((JObject)constrained["Equipment"]!).Properties().Any() && keepsLook && constrained["Customize"]!["Hairstyle"]!.Value<int>("Value")==22,"Empty equipped slots suppress gear without suppressing the design appearance");
+    foreach(bool manualFollow in new[]{false,true})
+    {
+        var priorManaged=JObject.Parse("""{"Head":3,"Body":3,"Ears":1}""");
+        var clear=(JObject)constrained.DeepClone();
+        Demand(WardrobeApplication.PlanRestoration(priorManaged,clear,new(),playerLook,manualFollow,_=>new JObject{["ItemId"]=0,["Stain"]=0,["Stain2"]=0},["Hairstyle"],out var trackedEmpty,out _,null,physicalEmpty),"Empty slots release in manual and assignment mode");
+        Demand(clear["Equipment"]!["Head"]!.Value<uint>("ItemId")==0 && clear["Equipment"]!["Head"]!.Value<bool>("Apply")
+            && trackedEmpty["Head"]==null && trackedEmpty["Body"]==null && trackedEmpty["Ears"]==null,"Unequipping clears the previous overrides and stops tracking those equipment slots");
+    }
+}
+var gearOnly=WardrobeApplication.BuildPlan(new(),playerLook,followPlan,["Head","Body","Ears"],[],null,_=>true,[],out var changedLook,physicalEmpty);
+var linkedTracking=JObject.Parse("""{"Head":3,"Body":3,"Hairstyle":{"Before":2,"Applied":22,"Base":true},"Race":{"Before":1,"Applied":4,"Base":true}}""");
+Demand(WardrobeApplication.PlanRestoration(linkedTracking,gearOnly,new(),playerLook,true,_=>new JObject{["ItemId"]=0},[],out var keepBase,out _,null,physicalEmpty)
+    && !changedLook && JToken.DeepEquals(keepBase["Hairstyle"],linkedTracking["Hairstyle"]) && JToken.DeepEquals(keepBase["Race"],linkedTracking["Race"]),"Following removed gear preserves linked base and appearance tracking");
+var reEquipped=WardrobeApplication.BuildPlan(new(),playerLook,followPlan,["Head","Body","Ears"],[],null,_=>true,[],out _,new HashSet<string>{"Ears"});
+Demand(reEquipped["Equipment"]!["Head"]!.Value<bool>("Apply") && reEquipped["Equipment"]!["Body"]!.Value<bool>("Apply") && reEquipped["Equipment"]!["Ears"]==null,"Putting gear back on allows the active design to apply to those slots again");
+var wornTwin=new JObject{["ItemId"]=100,["Worn"]=true,["Stain"]=4};var noOff=new JObject{["ItemId"]=0,["Worn"]=false};
+Demand(WardrobeWeapons.EffectiveOffHand(wornTwin,noOff,84,true).Value<bool>("Worn"),"Implicit paired weapons stay present when the separate off-hand inventory slot is empty");
+Demand(!WardrobeWeapons.EffectiveOffHand(wornTwin,noOff,2,true).Value<bool>("Worn"),"An unequipped shield remains empty rather than inheriting the main hand");
+Console.WriteLine("Equipped-slot following and appearance preservation passed.");
+
 var housingPriorities=new[]{"personal","mine","properties","inside","territory:339","housing","region:22","any"};
 var priorityRules=new JObject();
 for(int i=housingPriorities.Length-1;i>=0;i--)

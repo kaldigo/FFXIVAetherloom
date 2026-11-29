@@ -36,6 +36,11 @@ internal static class WardrobeWeapons
         return off;
     }
 
+    // Paired daggers/fists/etc. have an implicit off hand rather than a second inventory item.
+    internal static JObject EffectiveOffHand(JObject main,JObject off,uint mainCategory,bool builtIn)
+        =>main.Value<bool>("Worn") && !off.Value<bool>("Worn") && OffCategory(mainCategory)==0 && builtIn
+            ?(JObject)main.DeepClone():off;
+
     internal static bool IsEmptyItem(ulong id)=>id==0 || id is <=uint.MaxValue-128 and >=uint.MaxValue-150
         || id is <=uint.MaxValue-384 and >=uint.MaxValue-639;
 

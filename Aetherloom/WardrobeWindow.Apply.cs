@@ -16,7 +16,7 @@ internal sealed partial class WardrobeWindow
         _=ApplyById(Selected);
     }
 
-    internal bool ApplyDesignToCharacter(Guid id,out string result,bool manual=false)
+    internal bool ApplyDesignToCharacter(Guid id,out string result,bool manual=false,bool equipmentOnly=false)
     {
         result="Your character is unavailable.";
         if(objects.LocalPlayer is not {} player || !HasCharacter)return false;
@@ -28,6 +28,9 @@ internal sealed partial class WardrobeWindow
                 result="Could not read the wardrobe design.";
                 return false;
             }
+            var equipped=ReadEquipped();
+            if(equipped==null){result="Waiting for equipped gear.";return false;}
+            var emptySlots=WardrobeApplication.EquippedSlots.Where((slot,i)=>slot!="" && !equipped[i].Value<bool>("Worn")).ToHashSet(StringComparer.Ordinal);
             var (read,state)=plugin.GetIpcSubscriber<int,uint,(int,JObject?)>("Glamourer.GetState").InvokeFunc(player.ObjectIndex,0);
             if(read!=0 || state?["Customize"] is not JObject currentLook || state["Equipment"] is not JObject currentGear)
             {
@@ -40,21 +43,26 @@ internal sealed partial class WardrobeWindow
                 return false;
             }
             var job=data.GetExcelSheet<ClassJob>(Dalamud.Game.ClientLanguage.English).GetRow(player.ClassJob.RowId).Abbreviation.ExtractText();
-            if(!ReadBase(plan,out var baseLook,out result))return false;
+            JObject? baseLook=null;
+            if(!equipmentOnly && !ReadBase(plan,out baseLook,out result))return false;
             var composed=EditablePlan(plan);
             var (key,main)=WardrobeWeapons.Hands(composed).FirstOrDefault(h=>Jobs(Resolve(h.Slot.Value<ulong>("ItemId")).Jobs).Contains(job));
             var gear=(JObject)composed["Equipment"]!;
             gear.Remove("OffHand");
             if(main!=null && PairedOff(composed,key,main) is {} off)gear["OffHand"]=off;
             var previous=CharacterSettings["AppliedFields"] as JObject??new JObject();
-            var look=WardrobeBase.Compose(baseLook,(JObject)plan["Customize"]!);
-            composed["Customize"]=WardrobeBase.WithLipColor(look,plan["LipColorOverride"] as JObject,
-                currentLook["Race"]?.Value<byte>("Value")??0,previous);
-            var fields=WardrobeBase.Appearance.Select(f=>f.Key).ToArray();
+            if(equipmentOnly)composed["Customize"]=new JObject();
+            else
+            {
+                var look=WardrobeBase.Compose(baseLook,(JObject)plan["Customize"]!);
+                composed["Customize"]=WardrobeBase.WithLipColor(look,plan["LipColorOverride"] as JObject,
+                    currentLook["Race"]?.Value<byte>("Value")??0,previous);
+            }
+            var fields=equipmentOnly?Array.Empty<string>():WardrobeBase.Appearance.Select(f=>f.Key).ToArray();
             var skipped=new List<string>();
             var payload=WardrobeApplication.BuildPlan(currentGear,currentLook,composed,Gear.Concat(Accessories),
-                fields,main,CanApplyItem,skipped,out bool applyLook);
-            if(!WardrobeApplication.PlanRestoration(previous,payload,currentGear,currentLook,manual,Equipped,fields,out var next,out var restoreLook,baseLook))
+                fields,main,CanApplyItem,skipped,out bool applyLook,emptySlots);
+            if(!WardrobeApplication.PlanRestoration(previous,payload,currentGear,currentLook,manual,i=>equipped[i],fields,out var next,out var restoreLook,baseLook,emptySlots))
             {result="Waiting for equipped gear.";return false;}
             applyLook|=restoreLook;
             // Include Customization: Glamourer's RemoveCustomize also clears equipment display flags.
@@ -76,7 +84,16 @@ internal sealed partial class WardrobeWindow
                 }
                 catch(Dalamud.Plugin.Ipc.Exceptions.IpcError) { /* Keep the requested values if readback is unavailable. */ }
             }
-            if(!JToken.DeepEquals(previous,next)){CharacterSettings["AppliedFields"]=next;projection=null;Write();}
+            bool changed=!JToken.DeepEquals(previous,next);
+            if(changed){CharacterSettings["AppliedFields"]=next;projection=null;}
+            if(!equipmentOnly)
+            {
+                var active=id==Guid.Empty?null:id.ToString();
+                if(CharacterSettings.Value<string>("ActiveDesign")!=active)
+                {if(active==null)CharacterSettings.Remove("ActiveDesign");else CharacterSettings["ActiveDesign"]=active;changed=true;}
+            }
+            if(changed)Write();
+            equipmentCharacter=ownership.Character;followedEquipment=OccupiedMask(equipped);pendingEquipment=null;
             result=skipped.Count==0?"Design applied.":"Skipped for ownership: "+string.Join(", ",skipped.Select(key=>Labels.GetValueOrDefault(key,key)))+".";
             return true;
         }
