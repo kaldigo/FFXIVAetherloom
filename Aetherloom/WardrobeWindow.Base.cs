@@ -89,7 +89,7 @@ internal sealed partial class WardrobeWindow
         if(!LocalReady || !library.ContainsKey(id)){Message="The wardrobe design is unavailable.";return false;}
         bool applied=ApplyDesignToCharacter(id,out var result,true);
         if(applied)AssignmentMode=false;
-        Message=!applied || result.StartsWith("Skipped",StringComparison.Ordinal)?result:"";
+        Message=applied?"":result;
         return applied;
     }
     public bool RevertAll()

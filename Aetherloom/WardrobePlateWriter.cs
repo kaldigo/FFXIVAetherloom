@@ -24,7 +24,7 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
     private uint plate;
     private int index, attempts, copied;
     private long next;
-    private readonly List<string> skipped=[];
+    private readonly List<string> skipped=[], failures=[];
     internal bool Busy=>requests!=null;
     internal string Status=>Busy?"Copying to the open glamour plate…":Ready?"Copies gear and accessories using the previewed weapon. Items must be in the dresser/armoire; dye items must be in your bags. Review the open plate and click Save in game.":"Open Glamour Plate Creation at a dresser or armoire and select a plate first.";
     internal bool Ready=>TryEditor(out _,out _);
@@ -50,10 +50,10 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
     }
     internal void Start(PlateRequest[] items,Action<string> complete)
     {
-        if(Busy){complete("A glamour plate copy is already in progress.");return;}
-        if(!TryEditor(out var agent,out var address)){complete(Status);return;}
+        if(Busy){complete("");return;}
+        if(!TryEditor(out var agent,out var address)){complete("");return;}
         requests=items;finished=complete;editor=address;plate=agent->Data->SelectedMiragePlateIndex;
-        index=attempts=copied=0;skipped.Clear();next=0;
+        index=attempts=copied=0;skipped.Clear();failures.Clear();next=0;
         log.Information($"Copying {items.Length} wardrobe slots to glamour plate {plate+1}.");
     }
     private void Update(IFramework _)
@@ -63,11 +63,12 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
         try
         {
             if(!TryEditor(out var agent,out var address) || address!=editor || agent->Data->SelectedMiragePlateIndex!=plate)
-            {Finish("Plate copy stopped because the editor closed or the selected plate changed. Review any edits already made.");return;}
+            {log.Debug("Plate copy stopped because the editor closed or the selected plate changed.");Finish("");return;}
             if(index>=requests.Length)
             {
                 log.Information($"Copied {copied} slots to glamour plate {plate+1}.");
-                Finish(skipped.Count==0?"":"Could not copy everything to the glamour plate: "+string.Join("; ",skipped)+".");
+                if(skipped.Count>0)log.Debug("Skipped plate slots or dyes: "+string.Join("; ",skipped));
+                Finish(failures.Count==0?"":"Glamour plate copy failed: "+string.Join("; ",failures)+".");
                 return;
             }
             var request=requests[index];
@@ -98,7 +99,7 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
                 {
                     agent->SetSelectedItemData((ItemSource)best.Kind,best.SourceId,best.Item,best.First,best.Second);
                     if(current.ItemId!=best.Item || current.Source!=(ItemSource)best.Kind)
-                    {if(++attempts>=5)Skip(request,"game did not load the item");return;}
+                    {if(++attempts>=5)Skip(request,"game did not load the item",true);return;}
                 }
                 if(request.ApplyDye)Dye(agent,request,row.DyeCount);
                 state->HasChanges=true;Advance(true);
@@ -184,7 +185,7 @@ internal sealed unsafe class WardrobePlateWriter : IDisposable
         itemId=data.GetExcelSheet<Stain>().TryGetRow(current,out var original)?original.Item.FirstOrDefault(i=>i.RowId!=0).RowId:0;
         return null;
     }
-    private void Skip(PlateRequest request,string reason){skipped.Add(request.Slot+" ("+reason+")");Advance(false);}
+    private void Skip(PlateRequest request,string reason,bool failure=false){(failure?failures:skipped).Add(request.Slot+" ("+reason+")");Advance(false);}
     private void Advance(bool success){if(success)copied++;index++;attempts=0;}
     private void Finish(string message)
     {

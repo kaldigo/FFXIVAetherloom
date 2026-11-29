@@ -15,7 +15,7 @@ internal sealed partial class WardrobeWindow
             return id<=uint.MaxValue && data.GetExcelSheet<Lumina.Excel.Sheets.Item>().TryGetRow((uint)id,out var row)
                 && WardrobeWeapons.OffCategory(row.ItemUICategory.RowId)!=0?PairedOff(design,key,main):null;
         });
-        if(requests.Length==0){Message="This design has no enabled gear or dye slots to copy.";return;}
+        if(requests.Length==0)return;
         Message="";
         plates.Start(requests,message=>Message=message);
     }

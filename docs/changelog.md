@@ -1,1 +1,1 @@
-Route Aetherloom errors through Dalamud's configured plugin chat channel instead of the PrintError shortcut. Keep error coloring, the Aetherloom prefix, and error-only notifications.
+Keep ownership skips, unavailable plate items and dyes, unsupported slots, empty copy requests, and editor-close cancellations silent. Only actual operation failures are sent to the configured plugin chat channel; expected omissions remain in diagnostic logs.
