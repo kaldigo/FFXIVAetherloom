@@ -71,11 +71,15 @@ class WardrobeExceptionTests(unittest.TestCase):
             extracts['112'] = dict(id=112, sources=[pvp_trade, source(3, [dict(npcId=1006004, shopName={'en': 'Repurchase Monk Gear'})])])
             extracts['113'] = dict(id=113, sources=[pvp_trade, source(3, [dict(npcId=123)])])
             extracts['114'] = dict(id=114, sources=[source(66, {})])
+            extracts['-11100'] = dict(id=-11100, sources=[])
+            extracts['4294967296'] = dict(id=4294967296, sources=[])
             (root / 'extracts.json').write_text(json.dumps(extracts))
             classified = classify(root, supplemental=[])
             self.assertEqual(classified['112'], PVP)
             self.assertEqual(classified['113'], PVP | OTHER)
             self.assertEqual(classified['114'], UNKNOWN)
+            self.assertNotIn('-11100', classified)
+            self.assertNotIn('4294967296', classified)
 
     def test_shipped_catalog_keeps_distinct_event_and_gameplay_items(self):
         catalog = Path(__file__).resolve().parents[1] / 'Aetherloom/WardrobeExceptions.json'
@@ -88,6 +92,7 @@ class WardrobeExceptionTests(unittest.TestCase):
             self.assertIn(item, items)
         self.assertNotIn(16068, items)  # GARO weapon available with Wolf Marks
         sources = json.loads((catalog.parent / 'WardrobeSources.json').read_text())
+        self.assertTrue(all(0 < int(item) <= 0xFFFFFFFF for item in sources))
         default_exempt = {int(item) for item, mask in sources.items() if mask and not mask & (PVP | OTHER | UNKNOWN)}
         self.assertEqual(default_exempt, set(items))
         self.assertEqual(sources['16068'] & PVP, PVP)  # GARO PvP acquisition

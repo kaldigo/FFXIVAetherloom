@@ -79,4 +79,4 @@ def classify(directory, supplemental):
         if masks[item] == 0:
             masks[item] = UNKNOWN
     propagate()
-    return {str(item): mask for item, mask in sorted(masks.items()) if item != 0}
+    return {str(item): mask for item, mask in sorted(masks.items()) if 0 < item <= 0xFFFFFFFF}

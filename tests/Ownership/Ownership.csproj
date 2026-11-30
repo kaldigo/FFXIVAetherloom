@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../Aetherloom/WardrobeSources.json" LogicalName="Aetherloom.WardrobeSources.json" />
     <Compile Include="../../Aetherloom/OwnershipSnapshot.cs" />
     <Compile Include="../../Aetherloom/WardrobeStore.cs" />
     <Compile Include="../../Aetherloom/WardrobeLibrary.cs" />

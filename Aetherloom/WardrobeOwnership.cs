@@ -51,7 +51,7 @@ public sealed class WardrobeOwnership : IDisposable
             r.Feet.RowId, r.Earrings.RowId, r.Necklace.RowId, r.Bracelets.RowId, r.Ring.RowId,
         });
         using var catalog = typeof(WardrobeOwnership).Assembly.GetManifestResourceStream("Aetherloom.WardrobeSources.json")!;
-        _sources = JsonSerializer.Deserialize<Dictionary<uint,int>>(catalog)!;
+        _sources = WardrobeRestrictions.ReadCatalog(catalog);
         addons.RegisterListener(AddonEvent.PreClose, ["Cabinet", "CabinetWithdraw"], OnArmoireClosing);
         framework.Update += Update;
     }

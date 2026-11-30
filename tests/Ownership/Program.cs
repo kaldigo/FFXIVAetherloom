@@ -306,6 +306,18 @@ Demand(physicalSnapshot.Availability(400,true,true)=="Source exemption" && physi
 Demand(WardrobeExport.Text(new[]{new WardrobeExportItem(4,"Name\twith\ncontrols","Body","Missing")}).Contains("4\tName with controls\tBody\tMissing"),"Clipboard TSV keeps names and columns intact");
 Console.WriteLine("Ownership source restrictions and wardrobe exports passed.");
 
+using(var badCatalog=new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""{"-11100":16,"0":8,"4294967296":1,"not-an-id":1,"100":1,"101":"bad-mask","102":-1}""")))
+{
+    var safe=WardrobeRestrictions.ReadCatalog(badCatalog);
+    Demand(safe.Count==3 && safe[100]==1 && safe[101]==16 && safe[102]==16,"Catalogue loader skips synthetic and invalid item IDs and safely restricts malformed source masks");
+}
+using(var shippedCatalog=typeof(WardrobeRestrictions).Assembly.GetManifestResourceStream("Aetherloom.WardrobeSources.json")!)
+{
+    var loaded=WardrobeRestrictions.ReadCatalog(shippedCatalog);
+    Demand(loaded.Count>10000 && loaded[36335]==1 && restrictions.Exempts(loaded[52414]),"The actual bundled catalogue loads through the runtime parser and retains store exemptions");
+}
+Console.WriteLine("Bundled source catalogue startup parsing passed.");
+
 var housingPriorities=new[]{"personal","mine","properties","inside","territory:339","housing","region:22","any"};
 var priorityRules=new JObject();
 for(int i=housingPriorities.Length-1;i>=0;i--)

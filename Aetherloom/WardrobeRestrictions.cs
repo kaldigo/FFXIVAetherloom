@@ -1,7 +1,24 @@
+using System.Globalization;
+using System.Text.Json;
+
 namespace Aetherloom;
 
 internal sealed record WardrobeRestrictions(bool Store=false,bool Events=false,bool PvP=true,bool Other=true)
 {
+    internal static Dictionary<uint,int> ReadCatalog(Stream stream)
+    {
+        using var document=JsonDocument.Parse(stream);
+        var items=new Dictionary<uint,int>();
+        foreach(var entry in document.RootElement.EnumerateObject())
+        {
+            // Acquisition data also contains negative synthetic currency IDs, not game items.
+            if(!uint.TryParse(entry.Name,NumberStyles.None,CultureInfo.InvariantCulture,out var id) || id==0)continue;
+            int mask=entry.Value.ValueKind==JsonValueKind.Number && entry.Value.TryGetInt32(out var value)
+                && value is >0 and <=31?value:16;
+            items[id]=mask;
+        }
+        return items;
+    }
     internal bool Requires(string source)=>source switch {"Store"=>Store,"Events"=>Events,"PvP"=>PvP,"Other"=>Other,_=>true};
     internal bool Exempts(int sources)
     {
