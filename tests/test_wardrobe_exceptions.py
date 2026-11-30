@@ -6,6 +6,7 @@ import unittest
 
 from tools.wardrobe_exceptions import generate
 from tools.refresh_wardrobe_exceptions import store_items
+from tools.wardrobe_sources import classify, STORE, EVENT, PVP, OTHER, UNKNOWN
 
 
 class WardrobeExceptionTests(unittest.TestCase):
@@ -56,6 +57,26 @@ class WardrobeExceptionTests(unittest.TestCase):
             releases = [dict(items={'105': 'Normal vendor overlap', '107': 'New store release'})]
             self.assertEqual(generate(root, supplemental=releases), [100, 102, 104, 107, 108, 110])
 
+            # Source classification retains overlaps and bundle provenance.
+            classified = classify(root, supplemental=[])
+            self.assertEqual(classified['100'], EVENT)
+            self.assertEqual(classified['101'], EVENT | OTHER)
+            self.assertEqual(classified['102'], STORE)
+            self.assertEqual(classified['103'], STORE | OTHER)
+            self.assertEqual(classified['108'], STORE)
+            self.assertEqual(classified['109'], STORE | OTHER)
+            self.assertEqual(classified['110'], STORE)
+            self.assertEqual(classified['111'], STORE | UNKNOWN)
+            pvp_trade = source(2, [dict(id=500, trades=[dict(currencies=[dict(id=25)])])])
+            extracts['112'] = dict(id=112, sources=[pvp_trade, source(3, [dict(npcId=1006004, shopName={'en': 'Repurchase Monk Gear'})])])
+            extracts['113'] = dict(id=113, sources=[pvp_trade, source(3, [dict(npcId=123)])])
+            extracts['114'] = dict(id=114, sources=[source(66, {})])
+            (root / 'extracts.json').write_text(json.dumps(extracts))
+            classified = classify(root, supplemental=[])
+            self.assertEqual(classified['112'], PVP)
+            self.assertEqual(classified['113'], PVP | OTHER)
+            self.assertEqual(classified['114'], UNKNOWN)
+
     def test_shipped_catalog_keeps_distinct_event_and_gameplay_items(self):
         catalog = Path(__file__).resolve().parents[1] / 'Aetherloom/WardrobeExceptions.json'
         items = json.loads(catalog.read_text())
@@ -66,4 +87,8 @@ class WardrobeExceptionTests(unittest.TestCase):
         for item in range(52413, 52418):  # Alternative Dress Attire
             self.assertIn(item, items)
         self.assertNotIn(16068, items)  # GARO weapon available with Wolf Marks
+        sources = json.loads((catalog.parent / 'WardrobeSources.json').read_text())
+        default_exempt = {int(item) for item, mask in sources.items() if mask and not mask & (PVP | OTHER | UNKNOWN)}
+        self.assertEqual(default_exempt, set(items))
+        self.assertEqual(sources['16068'] & PVP, PVP)  # GARO PvP acquisition
         self.assertNotIn(45057, items)  # Figmental weapon from treasure content

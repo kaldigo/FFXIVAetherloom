@@ -43,7 +43,7 @@ internal static class WardrobeApplication
     // Equipped inventory indices include the unused waist slot at index 5.
     internal static readonly string[] EquippedSlots=["MainHand","OffHand","Head","Body","Hands","","Legs","Feet","Ears","Neck","Wrists","RFinger","LFinger"];
     internal static bool PlanRestoration(JObject previous,JObject payload,JObject currentGear,JObject currentLook,
-        bool manual,Func<int,JObject?> equippedAt,IEnumerable<string> appearanceFields,out JObject next,out bool restoreLook,JObject? baseLook=null,IReadOnlySet<string>? emptySlots=null)
+        bool manual,Func<int,JObject?> equippedAt,IEnumerable<string> appearanceFields,out JObject next,out bool restoreLook,JObject? baseLook=null,IReadOnlySet<string>? emptySlots=null,IReadOnlySet<string>? blockedSlots=null)
     {
         next=manual?(JObject)previous.DeepClone():new JObject();
         restoreLook=false;
@@ -57,8 +57,9 @@ internal static class WardrobeApplication
             bool empty=emptySlots?.Contains(slot)==true;
             bool removed=piece?.Value<bool>("Revert")==true;
             piece?.Remove("Revert");
-            int release=removed?3:manual && !empty?0:old & ~applied;
-            if(empty || removed)next.Remove(slot);
+            bool blocked=blockedSlots?.Contains(slot)==true;
+            int release=removed?3:manual && !empty && !blocked?0:old & ~applied;
+            if(empty || removed || blocked)next.Remove(slot);
             if(release!=0)
             {
                 var equipped=equippedAt(i);if(equipped==null)return false;

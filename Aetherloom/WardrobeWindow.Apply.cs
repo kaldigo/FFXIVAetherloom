@@ -64,7 +64,7 @@ internal sealed partial class WardrobeWindow
             var skipped=new List<string>();
             var payload=WardrobeApplication.BuildPlan(currentGear,currentLook,composed,Gear.Concat(Accessories),
                 fields,main,CanApplyItem,skipped,out bool applyLook,emptySlots);
-            if(!WardrobeApplication.PlanRestoration(previous,payload,currentGear,currentLook,manual,i=>equipped[i],fields,out var next,out var restoreLook,baseLook,emptySlots))
+            if(!WardrobeApplication.PlanRestoration(previous,payload,currentGear,currentLook,manual,i=>equipped[i],fields,out var next,out var restoreLook,baseLook,emptySlots,skipped.ToHashSet(StringComparer.Ordinal)))
             {result="Waiting for equipped gear.";return false;}
             applyLook|=restoreLook;
             // Include Customization: Glamourer's RemoveCustomize also clears equipment display flags.

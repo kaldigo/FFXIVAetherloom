@@ -19,7 +19,7 @@ Check(empty with { Armoire = [boots] }, "Armoire");
 Check(empty with { Armoury = null }, "Unconfirmed");
 Check(empty with { Armoury = null, Bags = [boots] }, "Inventory");
 Check(empty with { Bags = [boots] }, "Unconfirmed", current: false);
-Check(empty, "Event / Mog Station exemption", exempt: true);
+Check(empty, "Source exemption", exempt: true);
 var stored = JsonSerializer.Serialize(empty with { Armoury = [boots] });
 Check(JsonSerializer.Deserialize<OwnershipSnapshot>(stored)!, "Armoury Chest");
 var legacy = JsonSerializer.Deserialize<OwnershipSnapshot>("""{"Dresser":[400],"Armoire":[]}""")!;
@@ -285,6 +285,26 @@ var invisiblePlan=new JObject{["Equipment"]=new JObject{["Body"]=new JObject{["I
 var lockedInvisible=WardrobeApplication.BuildPlan(new(),new(),invisiblePlan,["Body"],[],null,_=>false,[],out _);
 Demand(lockedInvisible["Equipment"]!["Body"]==null,"Invisible items still obey ownership restrictions");
 Console.WriteLine("Empty slot versus invisible selection and restoration passed.");
+
+var restrictions=new WardrobeRestrictions();
+Demand(restrictions.Exempts(1) && restrictions.Exempts(2) && restrictions.Exempts(3) && !restrictions.Exempts(4) && !restrictions.Exempts(8),"Default restrictions preserve store and event exceptions while restricting gameplay sources");
+Demand(!restrictions.With("Store",true).Exempts(3) && restrictions.With("Store",true).Exempts(2),"Store restriction includes overlapping store/event items without restricting event-only gear");
+Demand(restrictions.With("PvP",false).Exempts(4) && !restrictions.With("PvP",false).Exempts(12),"PvP exemption does not bypass a restricted normal acquisition route");
+Demand(!restrictions.With("Other",false).Exempts(16) && !restrictions.With("Other",false).Exempts(17) && !restrictions.Exempts(0) && !restrictions.Exempts(32),"Unknown acquisition sources remain restricted");
+var roundTrip=JObject.FromObject(restrictions.With("PvP",false).With("Store",true)).ToObject<WardrobeRestrictions>();
+Demand(roundTrip==new WardrobeRestrictions(true,false,false,true),"Restrictions persist independently of individual designs");
+var restrictedPlan=(JObject)followPlan.DeepClone();restrictedPlan["BypassOwnership"]=false;
+var blockedPayload=WardrobeApplication.BuildPlan(new(),playerLook,restrictedPlan,["Body"],[],null,_=>false,new List<string>(),out _);
+Demand(WardrobeApplication.PlanRestoration(new JObject{["Body"]=3},blockedPayload,new(),playerLook,true,_=>new JObject{["ItemId"]=777,["Stain"]=2,["Stain2"]=4},[],out var unblockedTrack,out _,null,null,new HashSet<string>{"Body"})
+    && blockedPayload["Equipment"]!["Body"]!.Value<uint>("ItemId")==777 && unblockedTrack["Body"]==null,"Enabling restrictions releases a now-blocked item even in manual mode");
+var exportFixture=new Dictionary<uint,WardrobeExportItem>{[1]=new(1,"Alpha","Body","Missing"),[2]=new(2,"Beta","Head","Glamour Dresser"),[3]=new(3,"Gamma","Feet","Unconfirmed")};
+var allExport=WardrobeExport.Items(new uint[]{3,1,2,1},id=>exportFixture.GetValueOrDefault(id),false);
+Demand(allExport.Select(item=>item.Id).SequenceEqual(new uint[]{1,2,3}),"Full export lists all unique item IDs in name order");
+Demand(WardrobeExport.Items(new uint[]{1,2,3},id=>exportFixture[id],true).Select(item=>item.Id).SequenceEqual(new uint[]{1,3}),"Missing export includes physically unowned and unconfirmed gear");
+var physicalSnapshot=new OwnershipSnapshot([],[],[],[],[]);
+Demand(physicalSnapshot.Availability(400,true,true)=="Source exemption" && physicalSnapshot.Availability(400,false,true)=="Missing","Physical missing status includes exempt store/event items");
+Demand(WardrobeExport.Text(new[]{new WardrobeExportItem(4,"Name\twith\ncontrols","Body","Missing")}).Contains("4\tName with controls\tBody\tMissing"),"Clipboard TSV keeps names and columns intact");
+Console.WriteLine("Ownership source restrictions and wardrobe exports passed.");
 
 var housingPriorities=new[]{"personal","mine","properties","inside","territory:339","housing","region:22","any"};
 var priorityRules=new JObject();

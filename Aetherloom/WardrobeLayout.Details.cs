@@ -22,12 +22,14 @@ internal sealed partial class WardrobeLayout
     {
         var right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X;
         ImGui.SetWindowFontScale(1.4f); ImGui.TextUnformatted("Wardrobe"); ImGui.SetWindowFontScale(1);
-        ImGui.SameLine();ImGui.SetCursorPosX(right-3*29*S-2*ImGui.GetStyle().ItemSpacing.X);
+        ImGui.SameLine();ImGui.SetCursorPosX(right-4*29*S-3*ImGui.GetStyle().ItemSpacing.X);
         if(IconAction("New design")){newName="";ImGui.OpenPopup("new-design");}
         ImGui.SameLine();
         if(IconAction("New folder")){folderName="";ImGui.OpenPopup("new-folder");}
         ImGui.SameLine();
         if(IconAction("Import"))ImGui.OpenPopup("wardrobe-import");
+        ImGui.SameLine();
+        if(IconAction("Settings"))settingsOpen=true;
     }
 
     private static bool IconAction(string name,int count=0)
@@ -46,6 +48,16 @@ internal sealed partial class WardrobeLayout
             case "New folder":
                 Line(1,5,1,14);Line(1,5,6,5);Line(6,5,8,7);Line(8,7,14,7);Line(1,14,10,14);
                 Line(15,9,15,16);Line(12,12.5f,18,12.5f);break;
+            case "Settings":
+                dl.AddCircle(p+new Vector2(9,9)*S,5*S,color,16,1.4f*S);
+                dl.AddCircle(p+new Vector2(9,9)*S,2*S,color,12,1.3f*S);
+                for(int i=0;i<8;i++)
+                {
+                    float angle=i*MathF.PI/4;
+                    var direction=new Vector2(MathF.Cos(angle),MathF.Sin(angle));
+                    dl.AddLine(p+(new Vector2(9)+direction*5)*S,p+(new Vector2(9)+direction*8)*S,color,2*S);
+                }
+                break;
             case "Import":
                 Line(9,1,9,11);Line(5,7,9,11);Line(13,7,9,11);Line(2,11,2,15);Line(2,15,16,15);Line(16,15,16,11);break;
             default:
@@ -378,6 +390,42 @@ internal sealed partial class WardrobeLayout
             }
             finally{WorkspaceControls.EndPicker();}
         }
+    }
+
+    private void SettingsNavigation()
+    {
+        ImGui.SetWindowFontScale(1.3f);ImGui.TextUnformatted("Settings");ImGui.SetWindowFontScale(1);
+        ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
+        if(ImGui.Button("Back to wardrobe",new Vector2(-1,0)))settingsOpen=false;
+        ImGui.Spacing();ImGui.Selectable("Ownership and exports",true);
+    }
+    private void SettingsPage()
+    {
+        ImGui.SetWindowFontScale(1.3f);ImGui.TextUnformatted("Ownership and exports");ImGui.SetWindowFontScale(1);
+        ImGui.Spacing();ImGui.TextUnformatted("Ownership restrictions");ImGui.Separator();ImGui.Spacing();
+        ImGui.TextWrapped("Choose which item sources require ownership before gear can be applied. Owned items can be in your dresser, armoire, inventory, armoury chest or equipped.");
+        ImGui.Spacing();
+        foreach(var (key,label) in new[]{("Store","Online Store / Mog Station"),("Events","Seasonal events"),("PvP","PvP"),("Other","Other in-game sources")})
+        {
+            bool required=wardrobe.RequireOwnership(key);
+            if(ImGui.Checkbox("Require ownership: "+label,ref required))wardrobe.SetRequireOwnership(key,required);
+        }
+        ImGui.Spacing();
+        ImGui.TextWrapped("If an item has several sources, any restricted source requires ownership. Unknown sources require ownership. A design's ownership bypass still overrides these checks.");
+        ImGui.TextDisabled("Changes are saved automatically and update the active outfit.");
+        ImGui.Spacing();ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
+        ImGui.TextUnformatted("Item exports");ImGui.Spacing();
+        ImGui.TextWrapped("Copy a tab-separated list of item IDs, names, slots and cached ownership to the clipboard. Exports cover all saved designs, including additional weapons and paired offhands, with each item listed once.");
+        ImGui.Spacing();
+        ImGui.BeginDisabled(!wardrobe.CanExport || !wardrobe.HasCharacter);
+        if(ImGui.Button("Copy missing gear"))wardrobe.ExportGear(true);
+        ImGui.EndDisabled();ImGui.SameLine();
+        ImGui.BeginDisabled(!wardrobe.CanExport);
+        if(ImGui.Button("Copy all design items"))wardrobe.ExportGear(false);
+        ImGui.EndDisabled();
+        ImGui.Spacing();
+        ImGui.TextWrapped("Missing gear includes physically unowned items even when exempt from restrictions. Items not found in an incomplete cache are included as Unconfirmed. Log in to export missing gear for your character.");
+        if(wardrobe.ExportStatus.Length>0){ImGui.Spacing();ImGui.TextWrapped(wardrobe.ExportStatus);}
     }
 }
 

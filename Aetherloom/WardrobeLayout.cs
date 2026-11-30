@@ -90,6 +90,11 @@ internal interface IWardrobe
     string PreviewHand=>"MainHand";
     void PreviewWeapon(string key){}
     void DrawPreview();
+    bool RequireOwnership(string source)=>source is "PvP" or "Other";
+    void SetRequireOwnership(string source,bool required){}
+    bool CanExport=>false;
+    string ExportStatus=>"";
+    void ExportGear(bool missing){}
 }
 
 internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
@@ -129,8 +134,15 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         });
         } finally { ImGui.PopStyleColor(6); }
     }
-    private void Body()=>WorkspaceControls.Split("wardrobe-panes",
-        new("designs",250,Sidebar,true,true),new("editor",1,Editor),new("character",345,PreviewPanel,true,true));
+    private bool settingsOpen;
+    internal void ShowSettings()=>settingsOpen=true;
+    private void Body()
+    {
+        if(settingsOpen)
+            WorkspaceControls.Split("settings-panes",new("navigation",250,SettingsNavigation,true),new("settings",1,SettingsPage));
+        else WorkspaceControls.Split("wardrobe-panes",
+            new("designs",250,Sidebar,true,true),new("editor",1,Editor),new("character",345,PreviewPanel,true,true));
+    }
 
     private static readonly (string Key,string Label,Vector2[][] Paths)[] PreviewActions=[
         ("Weapon","Display sheathed arms",[[new(-.23f,-.25f),new(.16f,.14f),new(.09f,.2f),new(-.23f,-.25f)],[new(.02f,.18f),new(.2f,0)],[new(.12f,.12f),new(.24f,.24f)]]),
@@ -652,7 +664,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             gearResults=itemFilter switch
             {
                 "Missing"=>catalog.Where(i=>wardrobe.Availability(i.Id)=="Missing").ToArray(),
-                "Owned"=>catalog.Where(i=>wardrobe.Availability(i.Id) is not ("Missing" or "Unconfirmed" or "Event / Mog Station exemption")).ToArray(),
+                "Owned"=>catalog.Where(i=>wardrobe.Availability(i.Id) is not ("Missing" or "Unconfirmed" or "Source exemption")).ToArray(),
                 _=>catalog.ToArray()
             };
             resultOwnership=ownership;

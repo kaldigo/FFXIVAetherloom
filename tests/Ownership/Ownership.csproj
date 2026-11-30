@@ -18,6 +18,8 @@
     <Compile Include="../../Aetherloom/WardrobeLocationPolicy.cs" />
     <Compile Include="../../Aetherloom/WardrobePlatePlan.cs" />
     <Compile Include="../../Aetherloom/WardrobeSlotActions.cs" />
+    <Compile Include="../../Aetherloom/WardrobeRestrictions.cs" />
+    <Compile Include="../../Aetherloom/WardrobeExport.cs" />
     <Reference Include="Newtonsoft.Json">
       <HintPath Condition="Exists('$(DALAMUD_HOME)/Newtonsoft.Json.dll')">$(DALAMUD_HOME)/Newtonsoft.Json.dll</HintPath>
       <HintPath Condition="!Exists('$(DALAMUD_HOME)/Newtonsoft.Json.dll')">$(APPDATA)/XIVLauncher/addon/Hooks/dev/Newtonsoft.Json.dll</HintPath>

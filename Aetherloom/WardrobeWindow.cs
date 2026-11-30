@@ -76,6 +76,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         SizeConstraints=new WindowSizeConstraints{MinimumSize=new(1000,500),MaximumSize=new(float.MaxValue)};
         file=Path.Combine(plugin.GetPluginConfigDirectory(),"wardrobe-plans.json");
         if(File.Exists(file))saved=JObject.Parse(File.ReadAllText(file));
+        LoadRestrictions();
         Plans=(JObject?)saved["Plans"]??new();assignments=(JObject?)saved["Assignments"]??new();
         dyes=data.GetExcelSheet<Stain>().Where(s=>s.RowId is >0 and <256 && s.Name.ExtractText().Length>0).OrderBy(s=>s.SubOrder)
             .Select(s=>new WardrobeDye((byte)s.RowId,s.Name.ExtractText(),0xff000000u|(s.Color&255)<<16|(s.Color&0xff00)|(s.Color>>16&255),WardrobeDye.FamilyFromShade(s.Shade))).ToArray();

@@ -41,6 +41,7 @@ public sealed class Plugin : IDalamudPlugin
         plugin.UiBuilder.Draw += windows.Draw;
         plugin.UiBuilder.Draw += plateShortcut.Draw;
         plugin.UiBuilder.OpenMainUi += Open;
+        plugin.UiBuilder.OpenConfigUi += window.OpenSettings;
         commands.AddHandler("/aetherloom", new CommandInfo((_, _) => Open())
         {
             HelpMessage = "Inspect the ownership of equipment in a Glamourer design."
@@ -60,6 +61,7 @@ public sealed class Plugin : IDalamudPlugin
         plugin.GetIpcProvider<Dictionary<Guid,string>>("Aetherloom.GetFavouriteDesigns").UnregisterFunc();
         plugin.GetIpcProvider<bool>("Aetherloom.RevertAll").UnregisterFunc();
         commands.RemoveHandler("/aetherloom");
+        plugin.UiBuilder.OpenConfigUi -= window.OpenSettings;
         plugin.UiBuilder.OpenMainUi -= Open;
         plugin.UiBuilder.Draw -= plateShortcut.Draw;
         plugin.UiBuilder.Draw -= windows.Draw;

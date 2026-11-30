@@ -25,7 +25,7 @@ internal sealed record OwnershipSnapshot(
             if (Armoire?.Contains(itemId) == true) return "Armoire";
         }
 
-        if (exempt) return "Event / Mog Station exemption";
+        if (exempt) return "Source exemption";
         if (!currentCharacter || Bags == null || Armoury == null || Equipped == null || Dresser == null || Armoire == null)
             return "Unconfirmed";
         return "Missing";

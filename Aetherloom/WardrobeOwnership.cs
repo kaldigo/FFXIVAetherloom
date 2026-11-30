@@ -24,7 +24,12 @@ public sealed class WardrobeOwnership : IDisposable
     private readonly string _directory;
     private readonly (uint Row, uint Item)[] _cabinet;
     private readonly Dictionary<uint, uint[]> _outfits;
-    private readonly HashSet<uint> _exceptions;
+    private readonly Dictionary<uint,int> _sources;
+    internal WardrobeRestrictions Restrictions {get;private set;}=new();
+    private object? view;
+    private OwnershipSnapshot? viewSnapshot;
+    private WardrobeRestrictions? viewRestrictions;
+    internal void SetRestrictions(WardrobeRestrictions restrictions)=>Restrictions=restrictions;
     private OwnershipSnapshot _snapshot = new();
     private ulong _character;
     private long _nextScan;
@@ -45,8 +50,8 @@ public sealed class WardrobeOwnership : IDisposable
             r.MainHand.RowId, r.OffHand.RowId, r.Head.RowId, r.Body.RowId, r.Hands.RowId, r.Legs.RowId,
             r.Feet.RowId, r.Earrings.RowId, r.Necklace.RowId, r.Bracelets.RowId, r.Ring.RowId,
         });
-        using var catalog = typeof(WardrobeOwnership).Assembly.GetManifestResourceStream("Aetherloom.WardrobeExceptions.json")!;
-        _exceptions = JsonSerializer.Deserialize<HashSet<uint>>(catalog)!;
+        using var catalog = typeof(WardrobeOwnership).Assembly.GetManifestResourceStream("Aetherloom.WardrobeSources.json")!;
+        _sources = JsonSerializer.Deserialize<Dictionary<uint,int>>(catalog)!;
         addons.RegisterListener(AddonEvent.PreClose, ["Cabinet", "CabinetWithdraw"], OnArmoireClosing);
         framework.Update += Update;
     }
@@ -61,8 +66,17 @@ public sealed class WardrobeOwnership : IDisposable
 
     public ulong Character => _client.IsLoggedIn && _player.ContentId == _character ? _character : 0;
 
-    internal object Snapshot=>_snapshot;
-    public string Availability(uint itemId) => _snapshot.Availability(itemId, _exceptions.Contains(itemId), Character != 0);
+    internal object Snapshot
+    {
+        get
+        {
+            if(!ReferenceEquals(viewSnapshot,_snapshot) || viewRestrictions!=Restrictions)
+            {view=new();viewSnapshot=_snapshot;viewRestrictions=Restrictions;}
+            return view!;
+        }
+    }
+    internal string PhysicalAvailability(uint itemId)=>_snapshot.Availability(itemId,false,Character!=0);
+    public string Availability(uint itemId) => _snapshot.Availability(itemId, Restrictions.Exempts(_sources.GetValueOrDefault(itemId,16)), Character != 0);
 
     private static unsafe HashSet<uint>? ReadContainers(InventoryType[] types)
     {
