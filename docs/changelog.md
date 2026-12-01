@@ -1,1 +1,1 @@
-Refresh Mog Station and event exemptions from current acquisition sources.
+Add individual inns to the Inn assignment picker alongside All inns. A specific inn takes priority over All inns, then falls back through its hub, region and Anywhere. Group equivalent inn instances together and retain existing duplicate/conflict checks.

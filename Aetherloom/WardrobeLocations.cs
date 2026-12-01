@@ -38,7 +38,7 @@ internal sealed class WardrobeLocations(ExcelSheet<ClassJob> jobSheet,ExcelSheet
         if(!lists.TryGetValue(type,out var keys))return [];
         // Labels are presentation data. Two different places may have the same localized name.
         return optionCache[type]=keys.GroupBy(k=>type=="Job" && k=="any"?"Any job":Name(k),StringComparer.OrdinalIgnoreCase).SelectMany(g=>g.Select(k=>(Key:k,Name:g.Count()>1?$"{g.Key} ({k})":g.Key)))
-            .OrderBy(x=>x.Key is "any" or "cities"?0:1).ThenBy(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
+            .OrderBy(x=>x.Key is "any" or "cities" or "inn"?0:1).ThenBy(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
     private void Add(string type,string key,string name)
     {
@@ -77,6 +77,8 @@ internal sealed class WardrobeLocations(ExcelSheet<ClassJob> jobSheet,ExcelSheet
         Add("Inn","inn",labels["inn"]);
         foreach(var key in new[]{"housing","district","inside","properties","mine","personal","apartment","fc-properties","fc","chambers"})Add("Housing",key,labels[key]);
         foreach(var t in districts)Add("Housing","territory:"+t.RowId,t.PlaceName.Value.Name.ExtractText());
+        var inns=sheet.Where(t=>t.IsInUse && t.TerritoryIntendedUse.RowId==2 && t.PlaceName.RowId!=0)
+            .GroupBy(t=>t.PlaceName.RowId).ToDictionary(g=>g.Key,g=>g.Min(t=>t.RowId));
         // One selectable zone per named territory, independent of instance number.
         var zones=sheet.Where(t=>t.IsInUse && WardrobeLocationPolicy.Zone(t.TerritoryIntendedUse.RowId) && t.PlaceName.RowId!=0)
             .GroupBy(t=>t.PlaceName.RowId).ToDictionary(g=>g.Key,g=>g.Min(t=>t.RowId));
@@ -93,10 +95,11 @@ internal sealed class WardrobeLocations(ExcelSheet<ClassJob> jobSheet,ExcelSheet
             if(t.IsInUse && t.PlaceName.RowId!=0)
             {
                 if(use==13)canonical=key;
-                if(use==2)
+                if(use==2 && inns.TryGetValue(t.PlaceName.RowId,out var inn))
                 {
-                    chain.Add("inn");
-                    // An old single-inn rule must not silently become an all-inn rule.
+                    canonical="territory:"+inn;
+                    Add("Inn",canonical,t.PlaceName.Value.Name.ExtractText());
+                    chain.Add(canonical);chain.Add("inn");
                 }
                 if(!housing && (use is 0 or 2 or 23) && cityNames.TryGetValue(t.PlaceNameZone.RowId,out var city))
                 {

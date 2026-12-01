@@ -318,6 +318,13 @@ using(var shippedCatalog=typeof(WardrobeRestrictions).Assembly.GetManifestResour
 }
 Console.WriteLine("Bundled source catalogue startup parsing passed.");
 
+var individualInns=new JObject{["inn|any"]=cityTank.ToString(),["inn|job:21"]=cityWar.ToString()};
+Demand(WardrobeAssignment.Edit(individualInns,"territory:177|any",innOwner,null,false),"Create a specific inn assignment alongside All inns");
+Demand(!WardrobeAssignment.Edit(individualInns,"territory:177|any",regional,null,false),"Duplicate specific-inn conditions are rejected");
+Demand(WardrobeAssignment.Winner(individualInns,inn,warrior,Visible)?.Design==innOwner,"A specific inn for any job overrides All inns for an exact job");
+Demand(WardrobeAssignment.Winner(individualInns,["territory:178","inn","city:504","cities","region:24","any"],warrior,Visible)?.Design==cityWar,"Another inn uses the All inns job fallback");
+Demand(WardrobeAssignment.Previous(individualInns,inn,warrior,"any",Visible)?.Design==cityWar,"Specific inn assignment shows its All inns fallback in the priority note");
+
 var housingPriorities=new[]{"personal","mine","properties","inside","territory:339","housing","region:22","any"};
 var priorityRules=new JObject();
 for(int i=housingPriorities.Length-1;i>=0;i--)
