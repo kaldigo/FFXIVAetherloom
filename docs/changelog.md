@@ -1,1 +1,1 @@
-Fix the startup failure caused by synthetic negative currency IDs in the ownership source catalogue. Exclude non-item records during generation and safely filter invalid IDs during loading. Add a regression check that loads the actual bundled catalogue through the runtime parser.
+Refresh Mog Station and event exemptions from current acquisition sources.
