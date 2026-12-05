@@ -116,11 +116,12 @@ internal static class WardrobeStore
             plan["Folder"]=Map(plan.Value<string>("Folder")??"");
     }
 
-    internal static uint[] ItemIds(JObject plans,IEnumerable<string> slots,Func<uint,bool> valid)
+    internal static uint[] ItemIds(JObject plans,IEnumerable<string> slots,Func<uint,bool> valid,IReadOnlySet<Guid>? favourites=null)
     {
         var ids=new HashSet<uint>();
         foreach(var p in plans.Properties())
         {
+            if(favourites!=null&&(!Guid.TryParse(p.Name,out var design)||!favourites.Contains(design)))continue;
             var equipment=p.Value["Equipment"] as JObject??throw new InvalidDataException("Missing design equipment.");
             foreach(var slot in slots) Add(equipment[slot]);
             if(p.Value["PairedOffHands"] is JObject pairs)

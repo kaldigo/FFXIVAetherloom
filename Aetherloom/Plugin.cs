@@ -28,6 +28,7 @@ public sealed class Plugin : IDalamudPlugin
         plates = new(framework, gameGui, data, log);
         window = new(plugin, data, ownership, preview, textures, objects, plates, chat, client);
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.DesignItemEndpoint).RegisterFunc(window.GetDesignItemIds);
+        plugin.GetIpcProvider<uint[]>(WardrobeWindow.FavouriteDesignItemEndpoint).RegisterFunc(window.GetFavouriteDesignItemIds);
         plugin.GetIpcProvider<bool>("Aetherloom.GetAssignmentMode").RegisterFunc(()=>window.AssignmentMode);
         plugin.GetIpcProvider<bool,bool>("Aetherloom.SetAssignmentMode").RegisterFunc(mode=>window.AssignmentMode=mode);
         plugin.GetIpcProvider<bool>("Aetherloom.ToggleAssignmentMode").RegisterFunc(()=>window.AssignmentMode=!window.AssignmentMode);
@@ -53,6 +54,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.DesignItemEndpoint).UnregisterFunc();
+        plugin.GetIpcProvider<uint[]>(WardrobeWindow.FavouriteDesignItemEndpoint).UnregisterFunc();
         plugin.GetIpcProvider<bool>("Aetherloom.GetAssignmentMode").UnregisterFunc();
         plugin.GetIpcProvider<bool,bool>("Aetherloom.SetAssignmentMode").UnregisterFunc();
         plugin.GetIpcProvider<bool>("Aetherloom.ToggleAssignmentMode").UnregisterFunc();
