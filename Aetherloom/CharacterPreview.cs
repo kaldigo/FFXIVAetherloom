@@ -47,7 +47,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private IDalamudTextureWrap? still;
     private int width,height;
     private CharaViewModelData baseline,loadedModel;
-    private byte baselineCrests;
+    private byte baselineCrests,loadedCrests;
     private long nextBaselineCheck;
     private bool firstFrame;
     private readonly List<(Vector2 Rotate,Vector2 Pan,float Zoom)> cameraMoves=[];
@@ -186,7 +186,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 if(desired?["Equipment"] is JObject crestGear)
                     foreach(var slot in new[]{"Head","Body","OffHand"})
                         if(crestGear[slot]?.Value<bool>("Apply")==true && crestGear[slot]!.Value<bool>("ApplyCrest"))crests=WardrobeCrests.Set(crests,slot,crestGear[slot]!.Value<bool>("Crest"));
-                if(view==null || view->FreeCompanyCrestBitfield!=crests || !SameModel(ref model,ref loadedModel)
+                if(view==null || loadedCrests!=crests || !SameModel(ref model,ref loadedModel)
                     || !JToken.DeepEquals(desired?["Aetherform"],loadedDesign?["Aetherform"])
                     || !JToken.DeepEquals(desired?["GearSettings"],loadedDesign?["GearSettings"])
                     || !JToken.DeepEquals(desired?["ResourceRevision"],loadedDesign?["ResourceRevision"])
@@ -239,13 +239,13 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 // Apply design flags on the preview model, independent of the
                 // player's Glamourer meta state and native view reload timing.
                 var human=(Human*)character->GetCharacterBase();
-                human->SlotFreeCompanyCrestBitfield=WardrobeCrests.HumanFlags(human->SlotFreeCompanyCrestBitfield,view->FreeCompanyCrestBitfield);
+                human->SlotFreeCompanyCrestBitfield=WardrobeCrests.HumanFlags(human->SlotFreeCompanyCrestBitfield,loadedCrests);
                 var shield=character->DrawData.Weapon(DrawDataContainer.WeaponSlot.OffHand).DrawData.DrawObject;
                 if(shield!=null && shield->Object.GetObjectType()==FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase
                     && ((CharacterBase*)shield)->GetModelType()==CharacterBase.ModelType.Weapon)
                 {
                     var weapon=(Weapon*)shield;
-                    weapon->SlotFreeCompanyCrestBitfield=WardrobeCrests.ShieldFlags(weapon->SlotFreeCompanyCrestBitfield,view->FreeCompanyCrestBitfield);
+                    weapon->SlotFreeCompanyCrestBitfield=WardrobeCrests.ShieldFlags(weapon->SlotFreeCompanyCrestBitfield,loadedCrests);
                 }
             }
             if(hasModel && character->IsReadyToDraw() && (nint)character->GetCharacterBase()!=inspectedModel && InspectResources is {} inspect)
@@ -255,9 +255,9 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 if(character->GetCharacterBase()->GetModelType()==CharacterBase.ModelType.Human)
                 {
                     var rendered=(Human*)character->GetCharacterBase();
-                    log.Information("Preview model: race {Race}/{ExpectedRace}, body {Body}/{ExpectedBody}, crest flags {Flags}, crest texture available {Texture}.",
+                    log.Information("Preview model: race {Race}/{ExpectedRace}, body {Body}/{ExpectedBody}, crest flags {Flags} (design DrawData flags {ExpectedFlags}), crest texture available {Texture}.",
                         rendered->Customize.Race,loadedModel.CustomizeData.Race,rendered->EquipmentModels[1].Id,loadedModel.EquipmentModelIds[1].Id,
-                        rendered->SlotFreeCompanyCrestBitfield,rendered->FreeCompanyCrest!=null);
+                        rendered->SlotFreeCompanyCrestBitfield,loadedCrests,rendered->FreeCompanyCrest!=null);
                 }
             }
             if ((!cameraReady || resetCamera) && view->Camera != null && hasModel)
@@ -361,7 +361,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
         var memory=space==null?null:(CharaView*)space->Malloc((ulong)sizeof(CharaView),16);
         if(memory==null){Stop("Could not allocate the character preview.");return false;}
         view=memory->Ctor();
-        loadedModel=model;view->ModelData=model;
+        loadedModel=model;loadedCrests=crests;view->ModelData=model;
         view->Initialize(null,Slot,0);
         actorLease=new(scanner);
         if(!actorLease.Attach(view,(Character*)actor,out var error)){Stop(error);return false;}

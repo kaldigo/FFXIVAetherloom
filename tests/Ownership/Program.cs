@@ -493,3 +493,5 @@ WardrobeStore.ChangeFolder(separateTrees,"[AL] Shared","[AL] Clothes","Shared");
 Demand(JToken.DeepEquals(separateTrees["AppearanceFolders"],beforeMoveAppearance),"Dragging an outfit folder affects only its own tree");
 Demand(WardrobeStore.ItemIds((JObject)separateTrees["Plans"]!,["Body"],_=>true).SequenceEqual(new uint[]{456}),"Steward item visibility is unchanged by folder separation and moves");
 Console.WriteLine("Independent folder migration, rename, move, delete and preservation checks passed.");
+
+Demand(!WardrobeAppearance.VisibleSetting("body:Seam Connectors") && !WardrobeAppearance.VisibleSetting("body:Yet Another Skeleton") && !WardrobeAppearance.VisibleSetting("flag:Yet Another Skeleton:Animation/General Usage") && WardrobeAppearance.VisibleSetting("body:Skin Materials") && WardrobeAppearance.VisibleSetting("bodyhair"),"Appearance controls exclude infrastructure choices without hiding body detail options");

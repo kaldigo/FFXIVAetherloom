@@ -18,6 +18,9 @@ internal static class WardrobeAppearance
             }
         return changed;
     }
+    internal static bool VisibleSetting(string key)=>key is not ("body:Seam Connectors" or "body:Yet Another Skeleton")
+        && !key.StartsWith("flag:Seam Connectors:",StringComparison.Ordinal)
+        && !key.StartsWith("flag:Yet Another Skeleton:",StringComparison.Ordinal);
     internal static bool IsPreset(JObject? plan)=>plan?.Value<string>("Kind")=="Appearance";
     internal static Guid? Id(JToken? value)=>Guid.TryParse(value?.ToString(),out var id)?id:null;
     internal static Guid? Resolve(JObject? outfit,JObject character,bool assignments,IEnumerable<string> places,
