@@ -6,6 +6,7 @@ namespace Aetherloom;
 
 internal sealed partial class WardrobeLayout
 {
+    internal bool BrowserFitsViewport {get;private set;}=true;
     private WardrobeSlot? browserSlot;
     private Guid browserOwner;
     private WardrobeGearFilter browserFilter=new();
@@ -40,12 +41,14 @@ internal sealed partial class WardrobeLayout
         ImGui.SetNextWindowPos(vp.WorkPos+(vp.WorkSize-size)/2,ImGuiCond.Appearing);
         ImGui.PushStyleColor(ImGuiCol.WindowBg,new Vector4(25/255f,32/255f,46/255f,1));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,new Vector2(12*S));
-        ImGui.SetNextWindowSizeConstraints(new Vector2(950,600)*S,ImGui.GetMainViewport().WorkSize);
+        ImGui.SetNextWindowSizeConstraints(Vector2.Min(new Vector2(950,600)*S,vp.WorkSize-new Vector2(24*S)),vp.WorkSize);
         bool open=true;
         bool visible=ImGui.Begin("Select "+browserSlot.Label.ToLowerInvariant()+" gear###expanded-gear",ref open,ImGuiWindowFlags.NoCollapse|ImGuiWindowFlags.NoTitleBar);
         try
         {
             if(!visible)return;
+            var browserPos=ImGui.GetWindowPos();var browserEnd=browserPos+ImGui.GetWindowSize();
+            BrowserFitsViewport=browserPos.X>=vp.WorkPos.X-1 && browserPos.Y>=vp.WorkPos.Y-1 && browserEnd.X<=vp.WorkPos.X+vp.WorkSize.X+1 && browserEnd.Y<=vp.WorkPos.Y+vp.WorkSize.Y+1;
             if(ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)&&ImGui.IsKeyPressed(ImGuiKey.Escape))open=false;
             ImGui.SetWindowFontScale(1.6f);ImGui.TextUnformatted("Select "+browserSlot.Label.ToLowerInvariant()+" gear");ImGui.SetWindowFontScale(1.15f);
             ImGui.SameLine();ImGui.SetCursorPosX(ImGui.GetWindowWidth()-40*S);if(WorkspaceControls.CloseButton("close-browser",26*S,"Close gear browser"))open=false;
@@ -78,6 +81,7 @@ internal sealed partial class WardrobeLayout
         var roles=new[]{"Tanks","Healers","Melee","Ranged","Casters","Crafters","Gatherers"}.Select(role=>new ChoiceOption("role:"+role,role));
         var jobs=roles.Concat(wardrobe.WeaponJobs.OrderBy(j=>j.Name).Select(j=>new ChoiceOption(j.Key,j.Name+" ("+j.Key+")"))).Prepend(new ChoiceOption("","All jobs / roles")).ToArray();
         ImGui.SetNextItemWidth(-1);ImGui.InputTextWithHint("##job-search","Job name or abbreviation",ref browserJobSearch,80);
+        ImGui.SetNextItemWidth(-1);
         var job=ChoiceControls.Select("##browser-job",browserFilter.Job,jobs.Where(j=>j.Id.Length==0||j.Id==browserFilter.Job||j.Id.Contains(browserJobSearch,StringComparison.OrdinalIgnoreCase)||j.Label.Contains(browserJobSearch,StringComparison.OrdinalIgnoreCase)).ToArray());
         if(job!=browserFilter.Job){browserFilter=browserFilter with{Job=job};browserDirty=true;}
         ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
@@ -95,8 +99,11 @@ internal sealed partial class WardrobeLayout
         ImGui.Spacing();
         void Range(string label,int low,int high,int max,Action<int,int> set)
         {
-            ImGui.PushID(label);ImGui.AlignTextToFramePadding();ImGui.TextUnformatted(label);ImGui.SameLine(100*S);ImGui.SetNextItemWidth(56*S);
-            bool changed=ImGui.InputInt("##min",ref low,0);ImGui.SameLine();ImGui.TextUnformatted("-");ImGui.SameLine();ImGui.SetNextItemWidth(56*S);
+            ImGui.PushID(label);bool inline=ImGui.GetContentRegionAvail().X>=240*S;
+            ImGui.AlignTextToFramePadding();ImGui.TextUnformatted(label);if(inline)ImGui.SameLine(100*S);
+            float fieldWidth=inline?56*S:Math.Max(1,(ImGui.GetContentRegionAvail().X-ImGui.CalcTextSize("-").X-2*ImGui.GetStyle().ItemSpacing.X)/2);
+            ImGui.SetNextItemWidth(fieldWidth);bool changed=ImGui.InputInt("##min",ref low,0);
+            ImGui.SameLine();ImGui.AlignTextToFramePadding();ImGui.TextUnformatted("-");ImGui.SameLine();ImGui.SetNextItemWidth(fieldWidth);
             changed|=ImGui.InputInt("##max",ref high,0);if(changed){set(Math.Clamp(low,0,max),Math.Clamp(high,0,max));browserDirty=true;}ImGui.PopID();
         }
         Range("Equip level",browserFilter.MinLevel,browserFilter.MaxLevel,100,(a,b)=>browserFilter=browserFilter with{MinLevel=a,MaxLevel=b});

@@ -20,11 +20,13 @@ internal sealed partial class WardrobeLayout
 
     private void SidebarActions()
     {
-        var right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X;
+        var right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X-18*S;
         ImGui.SetWindowFontScale(1.4f); ImGui.TextUnformatted(wardrobe.AppearanceMode?"Appearances":"Wardrobe"); ImGui.SetWindowFontScale(1.15f);
         int actionCount=wardrobe.AppearanceMode?3:4;
-        if(ImGui.GetContentRegionAvail().X>260*S)ImGui.SameLine();
-        ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(),right-actionCount*29*S-(actionCount-1)*ImGui.GetStyle().ItemSpacing.X));
+        float actionsX=right-actionCount*ImGui.GetFrameHeight()-(actionCount-1)*ImGui.GetStyle().ItemSpacing.X;
+        float titleRight=ImGui.GetItemRectMax().X-ImGui.GetWindowPos().X;
+        if(titleRight+ImGui.GetStyle().ItemSpacing.X<actionsX)ImGui.SameLine();
+        ImGui.SetCursorPosX(Math.Max(18*S,actionsX));
         if(IconAction("New design")){newName="";ImGui.OpenPopup("new-design");}
         ImGui.SameLine();
         if(IconAction("New folder")){folderName="";ImGui.OpenPopup("new-folder");}
@@ -35,10 +37,10 @@ internal sealed partial class WardrobeLayout
 
     private static bool IconAction(string name,int count=0)
     {
-        if(count>0)ImGui.PushStyleColor(ImGuiCol.Button,new Vector4(.14f,.43f,.42f,1));
-        bool clicked=ImGui.Button("###action"+name,new Vector2((count>0?45:29)*S,27*S));
-        if(count>0)ImGui.PopStyleColor();
-        var p=ImGui.GetItemRectMin()+new Vector2(5.5f,4.5f)*S;
+        if(count>0){ImGui.PushStyleColor(ImGuiCol.Button,new Vector4(.12f,.31f,.31f,1));ImGui.PushStyleColor(ImGuiCol.Border,new Vector4(.42f,.87f,.72f,1));}
+        bool clicked=ImGui.Button("###action"+name,new Vector2(ImGui.GetFrameHeight()+(count>0?16*S:0),ImGui.GetFrameHeight()));
+        if(count>0)ImGui.PopStyleColor(2);
+        var p=ImGui.GetItemRectMin()+new Vector2((ImGui.GetFrameHeight()-18*S)/2);
         var dl=ImGui.GetWindowDrawList();uint color=ImGui.GetColorU32(ImGuiCol.Text);
         void Line(float x,float y,float x2,float y2)=>dl.AddLine(p+new Vector2(x,y)*S,p+new Vector2(x2,y2)*S,color,1.4f*S);
         switch(name)
@@ -72,7 +74,7 @@ internal sealed partial class WardrobeLayout
 
     private LibraryDesign[] SearchAndFilters()
     {
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X-(FilterCount>0?45:29)*S-ImGui.GetStyle().ItemSpacing.X);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X-18*S-(ImGui.GetFrameHeight()+(FilterCount>0?16*S:0))-ImGui.GetStyle().ItemSpacing.X);
         ImGui.InputTextWithHint("##filter",wardrobe.AppearanceMode?"Search presets":"Search wardrobe",ref filter,128);
         ImGui.SameLine();
         if(IconAction("Wardrobe filters",FilterCount))ImGui.OpenPopup("filters");
@@ -82,7 +84,7 @@ internal sealed partial class WardrobeLayout
         try
         {
             WorkspaceControls.PickerHeading("Wardrobe filters");
-            ImGui.Checkbox("Only available glamours",ref onlyAvailable);
+            WorkspacePanels.Checkbox("Only available glamours",ref onlyAvailable);
             if(ImGui.IsItemHovered())ImGui.SetTooltip("Show gear wearable by your current Glamourer race and gender, including unowned items.");
             foreach(var group in WardrobeMetadata.Filters)
             {
@@ -92,7 +94,7 @@ internal sealed partial class WardrobeLayout
                 finally { ImGui.PopID(); }
             }
             ImGui.Separator();
-            ImGui.Checkbox("Favourites only",ref onlyFavourites);
+            WorkspacePanels.Checkbox("Favourites only",ref onlyFavourites);
             if(ImGui.SmallButton("Clear filters"))
             {
                 onlyAvailable=false;onlyFavourites=false;
@@ -117,16 +119,17 @@ internal sealed partial class WardrobeLayout
         {
             var first=chosen.First();
             float available=ImGui.GetContentRegionAvail().X;
-            ImGui.PushStyleColor(ImGuiCol.Button,new Vector4(.13f,.35f,.34f,1));
+            ImGui.PushStyleColor(ImGuiCol.Button,new Vector4(.12f,.31f,.31f,1));
+            ImGui.PushStyleColor(ImGuiCol.Border,new Vector4(.42f,.87f,.72f,1));
             if(ImGui.Button(first+"  ×",new Vector2(Math.Min(available*.68f,ImGui.CalcTextSize(first+"  ×").X+16*S),0)))
                 chosen.Remove(first);
-            ImGui.PopStyleColor();
+            ImGui.PopStyleColor(2);
             if(ImGui.IsItemHovered())ImGui.SetTooltip("Remove "+first);
             ImGui.SameLine();
             summary=chosen.Count>1?"+"+(chosen.Count-1):"";
         }
         ImGui.SetNextItemWidth(-1);
-        if(ImGui.BeginCombo("##choices",summary))
+        if(ChoiceControls.BeginSelect("##choices",summary))
         {
             try
             {
@@ -202,8 +205,8 @@ internal sealed partial class WardrobeLayout
         {
             float w=ImGui.CalcTextSize(value).X+12*S;
             var p=new Vector2(x,start.Y);
-            dl.AddRectFilled(p,p+new Vector2(w,height),0xff302722u,5*S);
-            dl.AddRect(p,p+new Vector2(w,height),0xff62564du,5*S);
+            dl.AddRectFilled(p,p+new Vector2(w,height),0x553d4631u,5*S);
+            dl.AddRect(p,p+new Vector2(w,height),0x706d8a78u,5*S);
             dl.AddText(p+new Vector2(6,2)*S,ImGui.GetColorU32(ImGuiCol.Text),value);
             x+=w+5*S;
         }
@@ -220,25 +223,11 @@ internal sealed partial class WardrobeLayout
         if(inline)ImGui.SameLine();
         var popup="choose-"+group;
         var width=ImGui.GetContentRegionAvail().X;
-        if(ImGui.Button("###field-"+group,new Vector2(width,ImGui.GetFrameHeight())))
+        if(WorkspacePanels.SelectButton("field-"+group,current,new Vector2(width,ImGui.GetFrameHeight()),ImGui.IsPopupOpen(popup)))
         {
-            audienceSearch="";
-            ImGui.OpenPopup(popup);
+            audienceSearch="";ImGui.OpenPopup(popup);
         }
-        var min=ImGui.GetItemRectMin();
-        var max=ImGui.GetItemRectMax();
-        var ink=ImGui.GetColorU32(ImGuiCol.Text);
-        var dl=ImGui.GetWindowDrawList();
-        dl.PushClipRect(min,new Vector2(max.X-25*S,max.Y),true);
-        dl.AddText(new Vector2(min.X+9*S,(min.Y+max.Y-ImGui.GetTextLineHeight())/2),ink,current);
-        dl.PopClipRect();
-        var mid=new Vector2(max.X-13*S,(min.Y+max.Y)/2);
-        bool open=ImGui.IsPopupOpen(popup);
-        float dy=(open?-2:2)*S;
-        dl.AddLine(mid+new Vector2(-4*S,-dy),mid+new Vector2(0,dy),ink,1.5f*S);
-        dl.AddLine(mid+new Vector2(0,dy),mid+new Vector2(4*S,-dy),ink,1.5f*S);
-        if(open)dl.AddRect(min,max,WorkspaceControls.Accent,5*S);
-        if(ImGui.IsItemHovered() && ImGui.CalcTextSize(current).X>width-34*S)ImGui.SetTooltip(current);
+        var min=ImGui.GetItemRectMin();var max=ImGui.GetItemRectMax();
         AutoOpen(group,popup);
         if(!WorkspaceControls.BeginPicker(popup,Math.Max(width/S,jobs?285:188),jobs?334:202,min+new Vector2(0,max.Y-min.Y+4*S)))return;
         string? chosen=null;
@@ -295,8 +284,8 @@ internal sealed partial class WardrobeLayout
             if(selected)
             {
                 var tick=pos+new Vector2(rowWidth-10*S,10*S);
-                draw.AddLine(tick-new Vector2(4,0)*S,tick+new Vector2(-1,3)*S,WorkspaceControls.Accent,1.6f*S);
-                draw.AddLine(tick+new Vector2(-1,3)*S,tick+new Vector2(5,-4)*S,WorkspaceControls.Accent,1.6f*S);
+                draw.AddLine(tick-new Vector2(4,0)*S,tick+new Vector2(-1,3)*S,WorkspacePanels.Accent,1.6f*S);
+                draw.AddLine(tick+new Vector2(-1,3)*S,tick+new Vector2(5,-4)*S,WorkspacePanels.Accent,1.6f*S);
             }
         }
     }
@@ -364,44 +353,47 @@ internal sealed partial class WardrobeLayout
 
     private void SettingsNavigation()
     {
-        ImGui.SetWindowFontScale(1.3f);ImGui.TextUnformatted("Settings");ImGui.SetWindowFontScale(1);
+        ImGui.SetWindowFontScale(1.3f);ImGui.TextUnformatted("Settings");ImGui.SetWindowFontScale(1.15f);
         ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
         if(ImGui.Button("Back to wardrobe",new Vector2(-1,0)))settingsOpen=false;
         ImGui.Spacing();ImGui.Selectable("Ownership and exports",true);
     }
     private void SettingsPage()
     {
-        ImGui.SetWindowFontScale(1.3f);ImGui.TextUnformatted("Ownership and exports");ImGui.SetWindowFontScale(1);
-        ImGui.Spacing();ImGui.TextUnformatted("Ownership restrictions");ImGui.Separator();ImGui.Spacing();
-        ImGui.TextWrapped("Choose which item sources require ownership before gear can be applied. Owned items can be in your dresser, armoire, inventory, armoury chest or equipped.");
+        ImGui.SetWindowFontScale(1.6f);ImGui.TextUnformatted("Ownership and exports");ImGui.SetWindowFontScale(1.15f);
         ImGui.Spacing();
-        foreach(var (key,label) in new[]{("Store","Online Store / Mog Station"),("Events","Seasonal events"),("PvP","PvP"),("Other","Other in-game sources")})
-        {
-            bool required=wardrobe.RequireOwnership(key);
-            if(ImGui.Checkbox("Require ownership: "+label,ref required))wardrobe.SetRequireOwnership(key,required);
-        }
-        ImGui.Spacing();
-        bool marketable=!wardrobe.RequireOwnership("Marketable");
-        if(ImGui.Checkbox("Allow marketable gear without ownership",ref marketable))wardrobe.SetRequireOwnership("Marketable",!marketable);
-        bool duties=!wardrobe.RequireOwnership("CompletedDuties");
-        if(ImGui.Checkbox("Allow gear from completed duties",ref duties))wardrobe.SetRequireOwnership("CompletedDuties",!duties);
-        ImGui.TextWrapped("These allowances work independently: marketable gear or gear awarded by a completed source duty can be used without owning it. Duty completion is saved per character. Only direct drops and their loot coffers qualify; token purchases and augmented versions are not inferred.");
-        ImGui.Spacing();
-        ImGui.TextWrapped("Without either allowance, overlapping sources follow the ownership restrictions above. Items with unknown sources still require ownership unless marketable. A design's ownership bypass still overrides these checks.");
-        ImGui.TextDisabled("Changes are saved automatically and update the active outfit.");
-        ImGui.Spacing();ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
-        ImGui.TextUnformatted("Item exports");ImGui.Spacing();
-        ImGui.TextWrapped("Copy a tab-separated list of item IDs, names, slots and cached ownership to the clipboard. Exports cover all saved designs, including additional weapons and paired offhands, with each item listed once.");
-        ImGui.Spacing();
-        ImGui.BeginDisabled(!wardrobe.CanExport || !wardrobe.HasCharacter);
-        if(ImGui.Button("Copy missing gear"))wardrobe.ExportGear(true);
-        ImGui.EndDisabled();ImGui.SameLine();
-        ImGui.BeginDisabled(!wardrobe.CanExport);
-        if(ImGui.Button("Copy all design items"))wardrobe.ExportGear(false);
-        ImGui.EndDisabled();
-        ImGui.Spacing();
-        ImGui.TextWrapped("Missing gear includes physically unowned items even when exempt from restrictions. Items not found in an incomplete cache are included as Unconfirmed. Log in to export missing gear for your character.");
-        if(wardrobe.ExportStatus.Length>0){ImGui.Spacing();ImGui.TextWrapped(wardrobe.ExportStatus);}
+        WorkspacePanels.Section("ownership","Ownership restrictions",()=>{
+            ImGui.TextWrapped("Choose which sources require an item in your dresser, armoire, inventory, armoury chest or equipped gear.");
+            ImGui.Spacing();
+            foreach(var (key,label) in new[]{("Store","Online Store / Mog Station"),("Events","Seasonal events"),("PvP","PvP"),("Other","Other in-game sources")})
+                WorkspacePanels.Row(key,label,()=>{
+                    bool required=wardrobe.RequireOwnership(key);bool next=Controls.Switch("##required",required);
+                    if(next!=required)wardrobe.SetRequireOwnership(key,next);
+                });
+            ImGui.TextDisabled("Enabled sources require ownership. Changes save automatically.");
+        });
+        WorkspacePanels.Section("allowances","Additional allowances",()=>{
+            WorkspacePanels.Row("marketable","Marketable gear",()=>{
+                bool allowed=!wardrobe.RequireOwnership("Marketable"),next=Controls.Switch("##allow",allowed);
+                if(next!=allowed)wardrobe.SetRequireOwnership("Marketable",!next);
+            });
+            WorkspacePanels.Row("duties","Completed duty drops",()=>{
+                bool allowed=!wardrobe.RequireOwnership("CompletedDuties"),next=Controls.Switch("##allow",allowed);
+                if(next!=allowed)wardrobe.SetRequireOwnership("CompletedDuties",!next);
+            });
+            ImGui.TextWrapped("Enabled allowances permit unowned items. Duty completion is saved per character and covers direct drops and loot coffers, rather than token purchases or augmented versions.");
+            ImGui.TextWrapped("Unknown sources require ownership unless another allowance applies. A design's ownership bypass still takes precedence.");
+        });
+        WorkspacePanels.Section("exports","Item exports",()=>{
+            ImGui.TextWrapped("Copy unique item IDs, names, slots and cached ownership from all designs, including alternate weapons and paired offhands.");
+            ImGui.Spacing();float width=Math.Max(1,(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X-12*S)/2);
+            ImGui.BeginDisabled(!wardrobe.CanExport || !wardrobe.HasCharacter);
+            if(ImGui.Button("Copy missing gear",new Vector2(width,34*S)))wardrobe.ExportGear(true);
+            ImGui.EndDisabled();ImGui.SameLine();ImGui.BeginDisabled(!wardrobe.CanExport);
+            if(ImGui.Button("Copy all design items",new Vector2(width,34*S)))wardrobe.ExportGear(false);
+            ImGui.EndDisabled();ImGui.Spacing();
+            ImGui.TextWrapped("Missing gear includes physically unowned store/event items, even when exempt. An incomplete cache is marked Unconfirmed. Log in to export missing gear for your character.");
+            if(wardrobe.ExportStatus.Length>0){ImGui.Spacing();ImGui.TextWrapped(wardrobe.ExportStatus);}
+        });
     }
 }
-

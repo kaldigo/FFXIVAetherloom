@@ -12,6 +12,10 @@ This is a source implementation on coordinated feature branches, not a published
 - Pending gear settings retain stable identities and survive reopening. Browsing, cancelling, closing and switching designs do not commit candidates.
 - Aetherform Wardrobe API v1 and isolated preview resource contexts. Its ordinary generation and permanent activation policy are unchanged.
 
+## Latest consistency review
+
+The [complete before/after gallery](../../ui-polish-review/README.md) covers 38 pages, pickers and menus, including the existing UI. The expanded browser also clamps its scaled minimum size to the viewport and wraps narrow level ranges. The shared control pass unifies joined selectors, selected outlines, icon geometry, dropdown chevrons, compact checkboxes and footer alignment. See the [scope checklist](../../../wardrobe-ui-plan.md) for retained features and pending native acceptance.
+
 ## Visual comparison — corrected implementation
 
 These captures were inspected against the approved concepts, then adjusted and rendered again. Appearance and browser captures use the concepts' 1568 × 1000 canvas; outfit appearance uses 1586 × 992. Constrained layouts use 1000 × 760.

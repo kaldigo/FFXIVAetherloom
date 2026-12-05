@@ -6,6 +6,8 @@ namespace Aetherloom;
 
 internal sealed partial class WardrobeLayout
 {
+    internal Vector2 BasePickerPoint {get;private set;}
+    internal Vector2 FormChoicePoint {get;private set;}
     private void DrawAppearanceBase()
     {
         WorkspacePanels.Section("appearance-base","",()=>
@@ -15,6 +17,7 @@ internal sealed partial class WardrobeLayout
             var selected=wardrobe.LinkedBase?.ToString()??"";
             WorkspacePanels.Row("base-row","Base appearance",()=>{
                 var next=ChoiceControls.Select("##base",selected,options,"Unavailable appearance");
+                BasePickerPoint=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())/2;
                 if(next!=selected)wardrobe.SetBase(Guid.TryParse(next,out var id)?id:null);
             });
             if(wardrobe.LinkedBase==null)ImGui.TextDisabled("Follows your selected appearance");
@@ -115,6 +118,7 @@ internal sealed partial class WardrobeLayout
             else
             {
                 var value=ChoiceControls.Select("##value",setting.Value,setting.Choices.Select(c=>new ChoiceOption(c,c.StartsWith("[AL]",StringComparison.OrdinalIgnoreCase)?c[4..].Trim():c)).ToArray());
+                if(setting.Key=="hair")FormChoicePoint=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())/2;
                 if(value!=setting.Value)wardrobe.SetFormSetting(setting.Key,value);
             }
             ImGui.EndDisabled();
