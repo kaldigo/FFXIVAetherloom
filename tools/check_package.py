@@ -1,10 +1,12 @@
 """Check the release archive, dependencies and unchanged plugin identity."""
 import argparse,hashlib,json,zipfile
 from pathlib import Path
-p=argparse.ArgumentParser();p.add_argument('--tag',required=True);a=p.parse_args();root=Path(__file__).resolve().parents[1]
-cfg=json.loads((root/'release-config.json').read_text());name=cfg['internal_name'];out=root/'artifacts'
-feed=json.loads((out/'pluginmaster.json').read_text());assert len(feed)==1
-m=feed[0];assert m['InternalName']==name and m['AssemblyVersion']==a.tag[1:]
+p=argparse.ArgumentParser();p.add_argument('--tag',required=True);p.add_argument('--testing',action='store_true');a=p.parse_args();root=Path(__file__).resolve().parents[1]
+cfg=json.loads((root/'release-config.json').read_text());name=cfg['internal_name'];out=root/'artifacts'/('testing' if a.testing else '')
+if a.testing:m=json.loads((out/'testing-release.json').read_text(encoding='utf-8'))
+else:
+    feed=json.loads((out/'pluginmaster.json').read_text(encoding='utf-8'));assert len(feed)==1
+    m=feed[0];assert m['InternalName']==name and m['AssemblyVersion']==a.tag.removeprefix('testing-v' if a.testing else 'v')
 url=f"https://github.com/{cfg['repository']}/releases/download/{a.tag}/{name}.zip"
 assert all(m[k]==url for k in ['DownloadLinkInstall','DownloadLinkUpdate','DownloadLinkTesting'])
 assert m['RepoUrl']=='https://github.com/'+cfg['repository']

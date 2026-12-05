@@ -9,6 +9,7 @@
     "AetherglassUI.dll"
   ],
   "licenses": {
-    "LICENSE": "LICENSE"
+    "LICENSE": "LICENSE",
+    "assets/job-icons/LICENSE": "licenses/XIVAPI-job-icons.txt"
   }
 }
