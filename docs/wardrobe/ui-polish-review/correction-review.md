@@ -32,7 +32,7 @@ The final captures use 1568 × 1000 for Appearance and the browser, and 1586 × 
 
 | Element | Verified implementation / deliberate difference |
 | --- | --- |
-| Preset title and audience badges | Separate race and gender icon badges inline with the preset title. |
+| Preset title and audience badges | Separate race and gender icon badges inline with the preset title; favourite action retained beside the title. |
 | Body-hair group | Light caption in the outline, moderate 272-unit field and fixed row height. |
 | Nails row order | Shape, both paint toggles, then both colour rows. |
 | Nails labels and sizing | Shape label and Fingernails/Toenails labels with consistent alignment and vertical rhythm. |
@@ -63,7 +63,7 @@ The final captures use 1568 × 1000 for Appearance and the browser, and 1586 × 
 | Miqo’te group | Matching teal-header group, left apply checks and wide fields. |
 | Other races disclosure | Deliberate disclosure below the race group; unsupported provider settings are not fabricated. |
 | Preview display toolbar | Four tri-state circles, divider, labelled Draw switch and separate camera reset; compact controls fit narrow preview. |
-| Additional context row | Real assignment context retained above actions as an intentional functional addition to this reference. |
+| Additional context row | Real assignment context retained above actions, alongside Copy to glamour plate on every wardrobe tab. Context text is width-bounded so it cannot cover that action. |
 
 ## Expanded gear browser
 
@@ -102,3 +102,9 @@ The final captures use 1568 × 1000 for Appearance and the browser, and 1586 × 
 - 21 shared navigation/search/layout/draft regression checks passed. Aetherloom Release build and Ownership/Imports suites passed (NuGet vulnerability lookup warning from restricted network only).
 - Generated character art, sample catalogue data and exact font rasterisation are not native rendering evidence. Native CharaView and Aetherform refits still require in-game acceptance.
 - No plugin release or installer/feed promotion is part of this source/UI task.
+
+## Function-access follow-up
+
+The preset favourite action was omitted during the visual pass and is restored. Copy to glamour plate was present only on Gear/Accessories; it is now visible on all five wardrobe tabs. The existing availability gate and native copy implementation are unchanged. The assignment badge clips to its allocated width and exposes full text on hover.
+
+Actual ImGui click checks pass for plate copying from Gear, Accessories, Appearance, Details and Assignments, plus preset favourites. Narrow checks pass for both actions at 1000 × 760. The fixture verifies callback access, not a native plate write.

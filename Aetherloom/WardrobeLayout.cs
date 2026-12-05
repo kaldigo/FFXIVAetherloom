@@ -469,14 +469,13 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         ImGui.SetCursorPosY(ImGui.GetCursorPosY()+8*S);
         var start=ImGui.GetCursorScreenPos();float available=ImGui.GetContentRegionAvail().X;
         if(wardrobe.AppearanceMode){
-            WorkspacePanels.Heading(wardrobe.Title,32,Math.Max(100*S,available-220*S));ImGui.SameLine(0,20*S);
+            WorkspacePanels.Heading(wardrobe.Title,32,Math.Max(100*S,available-220*S));ImGui.SameLine(0,10*S);
+            FavouriteAction();ImGui.SameLine(0,10*S);
             var audience=wardrobe.AppearanceSummary.Split([" · "," - "],StringSplitOptions.RemoveEmptyEntries);
             WorkspacePanels.Badge(audience.FirstOrDefault()??"Appearance","race");ImGui.SameLine(0,10*S);WorkspacePanels.Badge(audience.LastOrDefault()??"","female");
         }else{
             WorkspacePanels.Heading(wardrobe.Title,32,Math.Max(100*S,available-210*S));ImGui.SameLine(0,10*S);
-            ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize,0);ImGui.PushStyleColor(ImGuiCol.Button,Vector4.Zero);
-            if(WorkspacePanels.IconButton("favourite","star",new Vector2(25*S),wardrobe.IsFavourite(wardrobe.Selected)?"Remove from favourites":"Add to favourites",wardrobe.IsFavourite(wardrobe.Selected)))wardrobe.ToggleFavouriteDesign();
-            ImGui.PopStyleColor();ImGui.PopStyleVar();
+            FavouriteAction();
             ImGui.SameLine();ImGui.SetCursorScreenPos(new Vector2(start.X+available-176*S,start.Y+3*S));ImGui.AlignTextToFramePadding();ImGui.TextUnformatted("Ownership bypass");ImGui.SameLine();
             bool bypass=Controls.Switch("ownership-bypass",wardrobe.BypassOwnership);if(bypass!=wardrobe.BypassOwnership)wardrobe.BypassOwnership=bypass;
             if(ImGui.IsItemHovered())ImGui.SetTooltip("Allow missing or unconfirmed items for this design, including assignment applications.");
@@ -520,19 +519,29 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         else DrawEquipment(tab=="Accessories");
         },EditorActions,1.2f);
     }
+    private void FavouriteAction()
+    {
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize,0);ImGui.PushStyleColor(ImGuiCol.Button,Vector4.Zero);
+        if(WorkspacePanels.IconButton("favourite","star",new Vector2(25*S),wardrobe.IsFavourite(wardrobe.Selected)?"Remove from favourites":"Add to favourites",wardrobe.IsFavourite(wardrobe.Selected)))wardrobe.ToggleFavouriteDesign();
+        FavouriteActionPoint=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())/2;
+        ImGui.PopStyleColor();ImGui.PopStyleVar();
+    }
+    internal Vector2 PlateActionPoint {get;private set;}
+    internal Vector2 FavouriteActionPoint {get;private set;}
     private void EditorActions()
     {
         ImGui.SetWindowFontScale(1.3f);
-        bool plate=!wardrobe.AppearanceMode && Tab is ("Gear" or "Accessories");
+        bool plate=!wardrobe.AppearanceMode;
         float plateWidth=ImGui.CalcTextSize("Copy to glamour plate").X+20*S;
         float contextWidth=ImGui.GetContentRegionAvail().X-(plate?plateWidth+ImGui.GetStyle().ItemSpacing.X:0);
         string? rule=wardrobe.DesignRules.FirstOrDefault();
-        WorkspacePanels.Badge(rule==null?"No assignments":(wardrobe.AppearanceMode?"Appearance assignment · ":"Assignment · ")+wardrobe.RuleLabel(rule),"pin",height:28);
+        WorkspacePanels.Badge(rule==null?"No assignments":(wardrobe.AppearanceMode?"Appearance assignment · ":"Assignment · ")+wardrobe.RuleLabel(rule),"pin",height:28,maxWidth:Math.Max(1,contextWidth));
         if(wardrobe.DesignRules.Skip(1).Any() && ImGui.IsItemHovered())ImGui.SetTooltip(string.Join("\n",wardrobe.DesignRules.Select(wardrobe.RuleLabel)));
         if(plate){
             ImGui.SameLine();ImGui.SetCursorPosX(ImGui.GetWindowWidth()-ImGui.GetStyle().WindowPadding.X-plateWidth);
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new Vector2(10,3)*S);ImGui.BeginDisabled(!wardrobe.CanCopyPlate);
             if(ImGui.Button("Copy to glamour plate",new Vector2(plateWidth,ImGui.GetTextLineHeight()+6*S)))wardrobe.CopyToPlate();
+            PlateActionPoint=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())/2;
             ImGui.EndDisabled();ImGui.PopStyleVar();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))ImGui.SetTooltip(wardrobe.PlateStatus);
         }
