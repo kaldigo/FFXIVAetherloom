@@ -457,3 +457,33 @@ Demand(!WardrobeAppearance.MigrateBases(beforeAppearanceMigration,_=>throw new E
 Console.WriteLine("Shared legacy-base migration, missing-source preservation and idempotence passed.");
 ((JObject)beforeAppearanceMigration["Plans"]![legacyOutfitId.ToString()]!["Equipment"]!)["Body"]=new JObject{["ItemId"]=456,["Apply"]=true};
 Demand(WardrobeStore.ItemIds((JObject)beforeAppearanceMigration["Plans"]!,["Body"],_=>true).SequenceEqual(new uint[]{456}),"Steward sees outfit items and ignores the equipment in original appearance-base sources");
+
+var outfitTreeId=Guid.NewGuid();var appearanceTreeId=Guid.NewGuid();
+var separateTrees=new JObject{
+    ["LibraryVersion"]=1,
+    ["Folders"]=new JArray("[AL] Clothes","[AL] Clothes/Empty","[AL] People","[AL] People/Empty","[AL] Shared","[AL] Shared/Gear","[AL] Shared/Looks","[AL] Unused"),
+    ["Plans"]=new JObject{
+        [outfitTreeId.ToString()]=new JObject{["Name"]="Outfit",["Folder"]="[AL] Shared/Gear",["Equipment"]=new JObject{["Body"]=new JObject{["ItemId"]=456}}},
+        [appearanceTreeId.ToString()]=new JObject{["Kind"]="Appearance",["Name"]="Base",["Folder"]="[AL] Shared/Looks",["Equipment"]=new JObject()},
+        [Guid.NewGuid().ToString()]=new JObject{["Folder"]="[AL] Clothes",["Equipment"]=new JObject()},
+        [Guid.NewGuid().ToString()]=new JObject{["Kind"]="Appearance",["Folder"]="[AL] People",["Equipment"]=new JObject()}},
+    ["FavouriteDesigns"]=new JArray(outfitTreeId.ToString(),appearanceTreeId.ToString()),
+    ["Assignments"]=new JObject{["kept"]=true}};
+var beforeTrees=(JObject)separateTrees.DeepClone();
+Demand(WardrobeFolderTrees.Migrate(separateTrees),"A shared folder library migrates to separate trees");
+Demand(separateTrees["AppearanceFolders"]!.Values<string>().ToHashSet().SetEquals(new[]{"[AL] People","[AL] People/Empty","[AL] Shared","[AL] Shared/Looks"}),"Appearance-only branches and empty children belong to the appearance tree");
+Demand(separateTrees["Folders"]!.Values<string>().ToHashSet().SetEquals(new[]{"[AL] Clothes","[AL] Clothes/Empty","[AL] Shared","[AL] Shared/Gear","[AL] Unused"}),"Outfit folders, shared ancestors and unused legacy folders are preserved");
+Demand(JToken.DeepEquals(beforeTrees["Plans"],separateTrees["Plans"]) && JToken.DeepEquals(beforeTrees["Assignments"],separateTrees["Assignments"]) && JToken.DeepEquals(beforeTrees["FavouriteDesigns"],separateTrees["FavouriteDesigns"]),"Splitting trees does not alter designs, IDs, favourites or assignments");
+Demand(!WardrobeFolderTrees.Migrate(separateTrees),"Folder tree migration is idempotent");
+var originalOutfit=(JObject)separateTrees["Plans"]![outfitTreeId.ToString()]!.DeepClone();
+var originalOutfitFolders=separateTrees["Folders"]!.DeepClone();
+WardrobeStore.ChangeFolder(separateTrees,"[AL] Shared","","Appearance shared",true);
+Demand(JToken.DeepEquals(separateTrees["Folders"],originalOutfitFolders) && JToken.DeepEquals(separateTrees["Plans"]![outfitTreeId.ToString()],originalOutfit),"Renaming an appearance folder leaves the outfit tree and contents untouched");
+Demand(separateTrees["Plans"]![appearanceTreeId.ToString()]!.Value<string>("Folder")=="[AL] Appearance shared/Looks","Appearance folder descendants move with their own tree");
+WardrobeStore.ChangeFolder(separateTrees,"[AL] Appearance shared","",null,true);
+Demand(JToken.DeepEquals(separateTrees["Plans"]![outfitTreeId.ToString()],originalOutfit),"Deleting an appearance folder cannot move outfit designs");
+var beforeMoveAppearance=separateTrees["AppearanceFolders"]!.DeepClone();
+WardrobeStore.ChangeFolder(separateTrees,"[AL] Shared","[AL] Clothes","Shared");
+Demand(JToken.DeepEquals(separateTrees["AppearanceFolders"],beforeMoveAppearance),"Dragging an outfit folder affects only its own tree");
+Demand(WardrobeStore.ItemIds((JObject)separateTrees["Plans"]!,["Body"],_=>true).SequenceEqual(new uint[]{456}),"Steward item visibility is unchanged by folder separation and moves");
+Console.WriteLine("Independent folder migration, rename, move, delete and preservation checks passed.");

@@ -201,10 +201,24 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         ImGui.SameLine();ImGui.SetCursorPosX(right-30*S);if(WorkspacePanels.IconButton("reset-camera","rotate-left",new Vector2(30*S),"Reset camera; leave weapon state unchanged"))wardrobe.ResetCamera();
     }
 
-    private Guid revealed;
-    private string folder="";
+    private sealed class LibraryTreeState
+    {
+        internal Guid Revealed;
+        internal string Folder="";
+        internal readonly HashSet<string> Expanded=[];
+    }
+    private readonly LibraryTreeState outfitTree=new(),appearanceTree=new();
+    internal Vector2 LibraryModeAppearancePoint {get;private set;}
+    internal Vector2 LibraryModeWardrobePoint {get;private set;}
+    private readonly List<string> renderedFolders=[];
+    internal IReadOnlyList<string> RenderedFolders=>renderedFolders;
+    private readonly List<Guid> renderedDesigns=[];
+    internal IReadOnlyList<Guid> RenderedDesigns=>renderedDesigns;
+    private LibraryTreeState Tree=>wardrobe.AppearanceMode?appearanceTree:outfitTree;
+    private Guid revealed {get=>Tree.Revealed;set=>Tree.Revealed=value;}
+    private string folder {get=>Tree.Folder;set=>Tree.Folder=value;}
     private string folderName="";
-    private readonly HashSet<string> expanded=[];
+    private HashSet<string> expanded=>Tree.Expanded;
     private string contextFolder="";
     private Guid contextDesign;
     private Vector2 contextPosition;
@@ -230,6 +244,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         }
         if(!wardrobe.Folders.Contains(folder))folder="";
         var appearance=WorkspacePanels.JoinedSwitch("library-mode",wardrobe.AppearanceMode,"Wardrobe","Appearance",new Vector2(ImGui.GetWindowWidth()-36*S,30*S),true);
+        var modeMin=ImGui.GetItemRectMin();var modeSize=ImGui.GetItemRectSize();LibraryModeAppearancePoint=modeMin+modeSize*new Vector2(.75f,.5f);LibraryModeWardrobePoint=modeMin+modeSize*new Vector2(.25f,.5f);
         if(appearance!=wardrobe.AppearanceMode){CloseGearBrowser();wardrobe.AppearanceMode=appearance;Tab=appearance?"Body detail":"Gear";startupTab=Tab;ClearAssignmentDraft();}
         ImGui.Spacing();
         SidebarActions();
@@ -278,7 +293,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         bool filtering=!string.IsNullOrWhiteSpace(filter) || FilterCount>0;
         ImGui.Spacing();ImGui.Separator();
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize,8*S);
-        bool visible=ImGui.BeginChild("wardrobe-library",new Vector2(0,Math.Max(1,ImGui.GetContentRegionAvail().Y-78*S)));
+        bool visible=ImGui.BeginChild(wardrobe.AppearanceMode?"appearance-library":"wardrobe-library",new Vector2(0,Math.Max(1,ImGui.GetContentRegionAvail().Y-78*S)));
         ImGui.PopStyleVar();
         try { if(visible)DrawLibrary(matching,filtering); }
         finally { ImGui.EndChild(); }
@@ -297,6 +312,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
 
     private void DrawLibrary(LibraryDesign[] matching,bool filtering)
     {
+        renderedFolders.Clear();renderedDesigns.Clear();
         if(WorkspaceControls.TreeRow("root",wardrobe.AppearanceMode?"Appearance root":"Wardrobe root",folder.Length==0,true))folder="";
         DropOn("");
         var designs=matching.OrderBy(d=>d.Name,StringComparer.OrdinalIgnoreCase)
@@ -317,6 +333,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             foreach(var child in folders[parent])
             {
                 if(filtering && !matches.Contains(child))continue;
+                renderedFolders.Add(child);
                 var open=filtering||expanded.Contains(child);
                 if(WorkspaceControls.TreeRow("folder/"+child,WardrobeLibrary.Label(child),folder==child,true,open))
                 {
@@ -334,6 +351,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             }
             foreach(var item in designs[parent])
             {
+                renderedDesigns.Add(item.Id);
                 var assigned=wardrobe.DesignAssignments(item.Id).ToArray();
                 if(WorkspaceControls.TreeRow(item.Id.ToString(),item.Name,item.Id==wardrobe.Selected,false,null,wardrobe.AppearanceMode?28:30,wardrobe.IsFavourite(item.Id),assigned.Length>0))
                 {wardrobe.Select(item.Id);folder=parent;}

@@ -34,7 +34,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private long nextRefresh;
     private JObject? previewBaseLook;
     private bool LocalReady=>WardrobeStore.IsLocal(saved);
-    public IReadOnlyCollection<string> Folders {get;private set;}=[];
+    private string[] outfitFolders=[],appearanceFolders=[];
+    public IReadOnlyCollection<string> Folders=>AppearanceMode?appearanceFolders:outfitFolders;
     public IEnumerable<LibraryDesign> Designs=>library.Values.Where(d=>IsAppearance(d.Id)==AppearanceMode);
 
     private readonly Dictionary<string,List<WardrobeItem>> catalogs=[];
@@ -90,9 +91,9 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         if(LocalReady)
         {
             var candidate=(JObject)saved.DeepClone();
-            try {if(PrepareLocationAssignments(candidate)){Persist(candidate);saved=candidate;}}
+            try {bool changed=PrepareLocationAssignments(candidate);changed=PrepareFolderTrees(candidate)||changed;if(changed){Persist(candidate);saved=candidate;}}
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
-            {saved=candidate;Message="Assignment migration is active but could not be saved: "+ex.Message;}
+            {saved=candidate;Message="Library migration is active but could not be saved: "+ex.Message;}
             IndexLocal();
             MigrateAppearanceBases();
         }
@@ -166,7 +167,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     {
         Plans=(JObject)saved["Plans"]!;
         assignments=(JObject?)saved["Assignments"]??new();
-        Folders=saved["Folders"]!.ToObject<string[]>()!;
+        outfitFolders=saved["Folders"]?.ToObject<string[]>()??[];
+        appearanceFolders=saved["AppearanceFolders"]?.ToObject<string[]>()??[];
         library=Plans.Properties().Select(p=>new LibraryDesign(Guid.Parse(p.Name),p.Value.Value<string>("Name")??"Design",
             p.Value["Tags"]?.ToObject<string[]>()??[],p.Value.Value<string>("Folder")??"")).ToDictionary(d=>d.Id);
         KnownTags=library.Values.SelectMany(d=>d.Tags).Where(WardrobeLibrary.VisibleTag).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -210,9 +212,15 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         if(File.Exists(file) && !File.Exists(file+".pre-locations-v2.bak"))File.Copy(file,file+".pre-locations-v2.bak");
         return true;
     }
+    private bool PrepareFolderTrees(JObject document)
+    {
+        if(!WardrobeStore.IsLocal(document) || document["AppearanceFolders"] is JArray)return false;
+        if(File.Exists(file) && !File.Exists(file+".pre-separated-trees.bak"))File.Copy(file,file+".pre-separated-trees.bak");
+        return WardrobeFolderTrees.Migrate(document);
+    }
     private void Persist(JObject document)
     {
-        PrepareLocationAssignments(document);
+        PrepareLocationAssignments(document);PrepareFolderTrees(document);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file+".tmp",document.ToString());File.Move(file+".tmp",file,true);
     }
@@ -243,7 +251,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private static bool ValidFolderName(string name)=>!string.IsNullOrWhiteSpace(name) && name.IndexOfAny(['/','\\'])<0;
     private bool AddPlan(Guid id,JObject plan,string name,string folder)
     {
-        if(!HasFolder(folder) || string.IsNullOrWhiteSpace(name) || library.ContainsKey(id))return false;
+        if(WardrobeAppearance.IsPreset(plan)!=AppearanceMode || !HasFolder(folder) || string.IsNullOrWhiteSpace(name) || library.ContainsKey(id))return false;
         plan["Name"]=name.Trim();plan["Folder"]=folder;
         return EditLibrary(doc=>((JObject)doc["Plans"]!).Add(id.ToString(),plan));
     }
@@ -262,12 +270,12 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         var path=WardrobeLibrary.PathFor(parent,name.Trim());
         if(!HasFolder(parent) || !ValidFolderName(name) || Folders.Contains(path,StringComparer.OrdinalIgnoreCase))
         {Message="Choose a unique folder name without path separators.";return false;}
-        return EditLibrary(doc=>((JArray)doc["Folders"]!).Add(path));
+        return EditLibrary(doc=>((JArray)doc[WardrobeFolderTrees.Key(AppearanceMode)]!).Add(path));
     }
     public bool RelocateFolder(string source,string parent,string name)
-        =>ValidFolderName(name) && EditLibrary(doc=>WardrobeStore.ChangeFolder(doc,source,parent,name.Trim()));
+        =>ValidFolderName(name) && EditLibrary(doc=>WardrobeStore.ChangeFolder(doc,source,parent,name.Trim(),AppearanceMode));
     public bool DeleteFolder(string path)
-        =>EditLibrary(doc=>WardrobeStore.ChangeFolder(doc,path,WardrobeLibrary.Parent(path),null));
+        =>EditLibrary(doc=>WardrobeStore.ChangeFolder(doc,path,WardrobeLibrary.Parent(path),null,AppearanceMode));
     public void CloneDesign(Guid source,string name)
     {
         if(Plans[source.ToString()] is not JObject original || !library.TryGetValue(source,out var entry))return;
@@ -294,7 +302,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     });
     public void MoveDesign(Guid id,string folder)
     {
-        if(library.ContainsKey(id) && HasFolder(folder))EditLibrary(doc=>doc["Plans"]![id.ToString()]!["Folder"]=folder);
+        if(library.ContainsKey(id) && IsAppearance(id)==AppearanceMode && HasFolder(folder))EditLibrary(doc=>doc["Plans"]![id.ToString()]!["Folder"]=folder);
     }
     public void EditTags(string[] remove,string? add)
     {

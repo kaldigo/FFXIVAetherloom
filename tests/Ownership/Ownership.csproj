@@ -10,6 +10,7 @@
     <Compile Include="../../Aetherloom/OwnershipSnapshot.cs" />
     <Compile Include="../../Aetherloom/WardrobeStore.cs" />
     <Compile Include="../../Aetherloom/WardrobeLibrary.cs" />
+    <Compile Include="../../Aetherloom/WardrobeFolderTrees.cs" />
     <Compile Include="../../Aetherloom/WardrobeMetadata.cs" />
     <Compile Include="../../Aetherloom/WardrobeBase.cs" />
     <Compile Include="../../Aetherloom/WardrobeAppearance.cs" />
