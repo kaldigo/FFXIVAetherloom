@@ -103,6 +103,7 @@ internal interface IWardrobe
     bool? DisplayOption(string key);
     void ToggleDisplay(string key);
     void ResetCamera();
+    void AdjustCamera(float turn,float zoom){}
     string PreviewHand=>"MainHand";
     void PreviewWeapon(string key){}
     void DrawPreview();
@@ -134,7 +135,9 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
 
     public void Draw(Action close)
     {
+        ImGui.SetWindowFontScale(1.15f);
         shell.Close=close;
+        shell.BackdropSampler=WorkspacePanels.BackdropColor;
         var teal=new Vector4(.22f,.53f,.50f,.76f);
         ImGui.PushStyleColor(ImGuiCol.TabActive,teal);
         ImGui.PushStyleColor(ImGuiCol.Tab,new Vector4(.12f,.17f,.20f,1));
@@ -149,7 +152,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             var margin=new Vector2(size*.10f);
             ImGui.GetWindowDrawList().AddImage(mark,p-margin,p+new Vector2(size)+margin,new Vector2(.18f),new Vector2(.82f));
         });
-        } finally { ImGui.PopStyleColor(6); }
+        } finally { ImGui.PopStyleColor(6); ImGui.SetWindowFontScale(1); }
     }
     private bool settingsOpen;
     internal void ShowSettings()=>settingsOpen=true;
@@ -158,7 +161,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         if(settingsOpen)
             WorkspaceControls.Split("settings-panes",new("navigation",250,SettingsNavigation,true),new("settings",1,SettingsPage));
         else WorkspaceControls.Split("wardrobe-panes",
-            new("designs",270,Sidebar,true,true),new("editor",1,Editor),new("character",345,PreviewPanel,true,true));
+            new("designs",Math.Min(300,ImGui.GetContentRegionAvail().X/S*.22f),Sidebar,true,true,1.15f),new("editor",1,Editor,false,false,1.15f),new("character",Math.Min(420,ImGui.GetContentRegionAvail().X/S*.30f),PreviewPanel,true,true,1.15f));
         ExpandedGearBrowser();
     }
 
@@ -280,22 +283,12 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
     internal Vector2 ModeSwitchCenter {get;private set;}
     private void DrawModeSwitch()
     {
-        float gap=10*S;
-        ImGui.SetCursorPos(new Vector2((ImGui.GetWindowWidth()-40*S)/2,ImGui.GetCursorPosY()+4*S));
-        bool automatic=wardrobe.AssignmentMode;
-        bool mode=Controls.Switch("wardrobe-mode",automatic);
-        if(mode!=automatic)wardrobe.AssignmentMode=mode;
-        var min=ImGui.GetItemRectMin();
-        var max=ImGui.GetItemRectMax();
-        ModeSwitchCenter=(min+max)/2;
-        float textY=(min.Y+max.Y-ImGui.GetTextLineHeight())/2;
-        var draw=ImGui.GetWindowDrawList();
-        draw.AddText(new Vector2(min.X-gap-ImGui.CalcTextSize("Manual").X,textY),
-            ImGui.GetColorU32(mode?ImGuiCol.TextDisabled:ImGuiCol.Text),"Manual");
-        draw.AddText(new Vector2(max.X+gap,textY),
-            ImGui.GetColorU32(mode?ImGuiCol.Text:ImGuiCol.TextDisabled),"Assignments");
-        if(ImGui.IsItemHovered())ImGui.SetTooltip("Switch wardrobe mode for all characters.");
+        var p=ImGui.GetCursorScreenPos();
+        ModeSwitchCenter=p+new Vector2(ImGui.GetContentRegionAvail().X*.25f,16*S);
+        bool mode=WorkspacePanels.Segments("wardrobe-mode",wardrobe.AssignmentMode?"Assignments":"Manual",["Manual","Assignments"])=="Assignments";
+        if(mode!=wardrobe.AssignmentMode)wardrobe.AssignmentMode=mode;
     }
+
     private void DrawLibrary(LibraryDesign[] matching,bool filtering)
     {
         if(WorkspaceControls.TreeRow("root","Wardrobe root",folder.Length==0,true))folder="";
@@ -484,6 +477,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         var controlsWidth=wardrobe.AppearanceMode?0:ImGui.CalcTextSize(bypassLabel).X+gap+40*ImGui.GetTextLineHeight()/16f;
         var labelX=start.X+ImGui.GetContentRegionAvail().X-controlsWidth;
         ImGui.PushClipRect(start,new Vector2(labelX-gap,start.Y+ImGui.GetFrameHeight()*2),true);
+        ImGui.SetWindowFontScale(1.75f);ImGui.TextUnformatted(wardrobe.Title);ImGui.SetWindowFontScale(1.15f);ImGui.SameLine();
         float side=24*S;
         bool favourite=wardrobe.IsFavourite(wardrobe.Selected);
         if(ImGui.Button("###star-design",new Vector2(side)))wardrobe.ToggleFavouriteDesign();
@@ -501,8 +495,6 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             else dl.AddLine(Point(i),Point((i+1)%10),colour,1.4f*S);
         }
         if(ImGui.IsItemHovered())ImGui.SetTooltip(favourite?"Remove from favourites":"Add to favourites");
-        ImGui.SameLine();
-        ImGui.SetWindowFontScale(1.4f);ImGui.TextUnformatted(wardrobe.Title);ImGui.SetWindowFontScale(1);
         ImGui.PopClipRect();
         if(!wardrobe.AppearanceMode)
         {
@@ -514,70 +506,59 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         }
         ImGui.Dummy(new Vector2(0,5*S));
         if(!wardrobe.AppearanceMode)TagSummary();
-        else ImGui.TextDisabled(wardrobe.AppearanceSummary+" · Current: "+wardrobe.AppearanceContext);
+        else {WorkspacePanels.Chip(wardrobe.AppearanceSummary);ImGui.SameLine();ImGui.AlignTextToFramePadding();ImGui.TextDisabled("Current: "+wardrobe.AppearanceContext);}
         ImGui.Spacing();
-        if(ImGui.BeginTabBar("wardrobe-tabs"))
+        var labels=wardrobe.AppearanceMode?new[]{"Character","Body shape","Body detail","Assignments"}:Tabs;
+        string tab=WorkspacePanels.Tabs("wardrobe-tabs",startupTab??(labels.Contains(Tab)?Tab:labels[0]),labels);
+        if(Tab=="Assignments" && tab!=Tab)ClearAssignmentDraft();
+        Tab=tab;startupTab=null;
+        WorkspacePanels.Footer("active-tab",!wardrobe.AppearanceMode&&tab is ("Gear" or "Accessories")?112:100,()=>
         {
-            try
+        if(tab=="Character")DrawCharacterEditor();
+        else if(tab is "Body shape" or "Body detail")DrawFormSettings(tab=="Body shape");
+        else if(tab=="Appearance")
+        {
+            DrawAppearanceBase();
+            if(OpenPicker is "Hairstyle" or "FacePaint" or "HairColor" or "HighlightsColor" or "LipColor")ImGui.SetNextItemOpen(true,ImGuiCond.Always);
+            if(WorkspacePanels.Disclosure("hair-face","Hair & face","Hairstyle / Hair colour / Face paint / Lips"))
             {
-                foreach(var tab in wardrobe.AppearanceMode?new[]{"Character","Body shape","Body detail","Assignments"}:Tabs)
-                {
-                    if(!ImGui.BeginTabItem(tab, startupTab==tab?ImGuiTabItemFlags.SetSelected:0)) continue;
-                    try
-                    {
-                        if(Tab=="Assignments" && tab!=Tab)ClearAssignmentDraft();
-                        Tab=tab;
-                        ImGui.Spacing();
-                        WorkspacePanels.Footer("active-tab",!wardrobe.AppearanceMode&&tab is ("Gear" or "Accessories")&&ImGui.GetContentRegionAvail().X<540*S?90:52,()=>
-                        {
-                        if(tab=="Character")DrawCharacterEditor();
-                        else if(tab is "Body shape" or "Body detail")DrawFormSettings(tab=="Body shape");
-                        else if(tab=="Appearance")
-                        {
-                            DrawAppearanceBase();
-                            if(OpenPicker is "Hairstyle" or "FacePaint" or "HairColor" or "HighlightsColor" or "LipColor")ImGui.SetNextItemOpen(true,ImGuiCond.Always);
-                            if(ImGui.CollapsingHeader("Hair & face"))
-                            {
-                            GroupSwitch("Hair");
-                            StyleRow("Hairstyle","Hairstyle");
-                            AppearanceColor("HairColor","Hair color");
-                            Toggle("Highlights","Highlights"); AppearanceColor("HighlightsColor","Highlight color");
-                            ImGui.Spacing(); ImGui.Separator(); ImGui.Spacing();
-                            GroupSwitch("Face paint");
-                            StyleRow("FacePaint","Pattern"); AppearanceColor("FacePaintColor","Paint color");
-                            Toggle("FacePaintReversed","Mirror");
-                            ImGui.Separator();
-                            if(wardrobe.SupportsLipColor)
-                            {
-                                GroupSwitch("Lip color");
-                                AppearanceColor("LipColor","Lip shade");
-                            }
-                            else ImGui.TextDisabled("Lip color is unavailable for this appearance.");
-                            }
-                            DrawFormSettings(false);
-                        }
-                        else if(tab=="Details") DrawDetails();
-                        else if(tab=="Assignments") DrawAssignments();
-                        else DrawEquipment(tab=="Accessories");
-                        },EditorActions);
-                    }
-                    finally { ImGui.EndTabItem(); }
-                }
-                startupTab=null;
+            GroupSwitch("Hair");
+            StyleRow("Hairstyle","Hairstyle");
+            AppearanceColor("HairColor","Hair color");
+            Toggle("Highlights","Highlights"); AppearanceColor("HighlightsColor","Highlight color");
+            ImGui.Spacing(); ImGui.Separator(); ImGui.Spacing();
+            GroupSwitch("Face paint");
+            StyleRow("FacePaint","Pattern"); AppearanceColor("FacePaintColor","Paint color");
+            Toggle("FacePaintReversed","Mirror");
+            ImGui.Separator();
+            if(wardrobe.SupportsLipColor)
+            {
+                GroupSwitch("Lip color");
+                AppearanceColor("LipColor","Lip shade");
             }
-            finally { ImGui.EndTabBar(); }
+            else ImGui.TextDisabled("Lip color is unavailable for this appearance.");
+            }
+            DrawFormSettings(false);
         }
+        else if(tab=="Details") DrawDetails();
+        else if(tab=="Assignments") DrawAssignments();
+        else DrawEquipment(tab=="Accessories");
+        },EditorActions,1.15f);
     }
     private void EditorActions()
     {
+            string? rule=wardrobe.DesignRules.FirstOrDefault();
+            WorkspacePanels.Chip(rule==null?"No assignments":(wardrobe.AppearanceMode?"Appearance assignment: ":"Assignment: ")+wardrobe.RuleLabel(rule));
+            if(wardrobe.DesignRules.Skip(1).Any() && ImGui.IsItemHovered())ImGui.SetTooltip(string.Join("\n",wardrobe.DesignRules.Select(wardrobe.RuleLabel)));
+            ImGui.Dummy(new Vector2(0,8*S));
             ImGui.BeginDisabled(!wardrobe.HasCharacter||wardrobe.Selected==Guid.Empty);
-            if(WorkspacePanels.PrimaryButton(wardrobe.AppearanceMode?"Apply appearance":"Apply to character",new Vector2(180*S,34*S)))wardrobe.ApplyToCharacter();
+            if(WorkspacePanels.PrimaryButton(wardrobe.AppearanceMode?"Apply appearance":"Apply to character",new Vector2(Math.Max(80*S,(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)/2),36*S)))wardrobe.ApplyToCharacter();
             ImGui.EndDisabled();ImGui.SameLine();ImGui.BeginDisabled(!wardrobe.HasCharacter);
-            if(ImGui.Button("Reset character",new Vector2(150*S,34*S)))wardrobe.ResetCharacter();
+            if(ImGui.Button("Reset character",new Vector2(Math.Max(80*S,ImGui.GetContentRegionAvail().X),36*S)))wardrobe.ResetCharacter();
             ImGui.EndDisabled();
             if(!wardrobe.AppearanceMode && Tab is ("Gear" or "Accessories"))
             {
-                if(ImGui.GetWindowWidth()>540*S)ImGui.SameLine();
+
                 ImGui.BeginDisabled(!wardrobe.CanCopyPlate);
                 if(ImGui.Button("Copy to glamour plate"))wardrobe.CopyToPlate();
                 ImGui.EndDisabled();

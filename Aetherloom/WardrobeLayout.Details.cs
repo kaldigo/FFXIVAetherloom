@@ -21,9 +21,10 @@ internal sealed partial class WardrobeLayout
     private void SidebarActions()
     {
         var right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X;
-        ImGui.SetWindowFontScale(1.4f); ImGui.TextUnformatted(wardrobe.AppearanceMode?"Appearances":"Wardrobe"); ImGui.SetWindowFontScale(1);
+        ImGui.SetWindowFontScale(1.4f); ImGui.TextUnformatted(wardrobe.AppearanceMode?"Appearances":"Wardrobe"); ImGui.SetWindowFontScale(1.15f);
         int actionCount=wardrobe.AppearanceMode?3:4;
-        ImGui.SameLine();ImGui.SetCursorPosX(right-actionCount*29*S-(actionCount-1)*ImGui.GetStyle().ItemSpacing.X);
+        if(ImGui.GetContentRegionAvail().X>260*S)ImGui.SameLine();
+        ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(),right-actionCount*29*S-(actionCount-1)*ImGui.GetStyle().ItemSpacing.X));
         if(IconAction("New design")){newName="";ImGui.OpenPopup("new-design");}
         ImGui.SameLine();
         if(IconAction("New folder")){folderName="";ImGui.OpenPopup("new-folder");}
@@ -184,10 +185,8 @@ internal sealed partial class WardrobeLayout
         // Keep a single line even on designs with many alternate main hands.
         if(weapon.Length>0)
         {
-            float width=Math.Min(ImGui.CalcTextSize(weapon).X,(right-x)*.45f);
-            dl.PushClipRect(new Vector2(x,start.Y),new Vector2(x+width,start.Y+height),true);
-            dl.AddText(new Vector2(x,start.Y+2*S),0xffcbdb65,weapon);dl.PopClipRect();
-            x+=width+8*S;
+            Pill(weapon);
+
         }
         int shown=0;
         foreach(var chip in chips.Take(3))

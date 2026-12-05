@@ -8,16 +8,18 @@ internal sealed partial class WardrobeLayout
 {
     private void DrawAppearanceBase()
     {
-        WorkspacePanels.Section("appearance-base","Base appearance",()=>
+        WorkspacePanels.Section("appearance-base","",()=>
         {
             wardrobe.ScanBases(false);
             var options=wardrobe.Bases.Select(d=>new ChoiceOption(d.Id.ToString(),d.Name)).Prepend(new ChoiceOption("","No base appearance")).ToArray();
-            ImGui.SetNextItemWidth(-12*S);
             var selected=wardrobe.LinkedBase?.ToString()??"";
-            var next=ChoiceControls.Select("##base",selected,options,"Unavailable appearance");
-            if(next!=selected)wardrobe.SetBase(Guid.TryParse(next,out var id)?id:null);
+            WorkspacePanels.Row("base-row","Base appearance",()=>{
+                var next=ChoiceControls.Select("##base",selected,options,"Unavailable appearance");
+                if(next!=selected)wardrobe.SetBase(Guid.TryParse(next,out var id)?id:null);
+            });
+            if(wardrobe.LinkedBase==null)ImGui.TextDisabled("Follows your selected appearance");
+            if(ImGui.GetContentRegionAvail().X>520*S)ImGui.SameLine();
             ImGui.TextDisabled("Current: "+wardrobe.AppearanceContext);
-            if(wardrobe.LinkedBase==null)ImGui.TextWrapped("Follows your selected appearance. All race options are available.");
         });
     }
     private void DrawCharacterEditor()
@@ -29,7 +31,7 @@ internal sealed partial class WardrobeLayout
                 if(field.Key=="LipColor" && wardrobe.FurPattern){StyleRow(field.Key,"Fur pattern");continue;}
                 if(field.Key.Contains("Color",StringComparison.Ordinal)){AppearanceColor(field.Key,field.Name);continue;}
                 if(field.Key is "Hairstyle" or "FacePaint" or "Face" or "TailShape"){StyleRow(field.Key,field.Name);continue;}
-                Controls.Row(field.Key,field.Name,"",()=>
+                WorkspacePanels.Row(field.Key,field.Name,()=>
                 {
                     int value=field.Value;
                     if(field.Key is "Race" or "Gender" or "Clan")
@@ -60,15 +62,16 @@ internal sealed partial class WardrobeLayout
     }
     private void DrawFormSettings(bool shape)
     {
-        if(!wardrobe.AppearanceMode && ImGui.SmallButton("Clear Aetherform overrides"))wardrobe.ClearFormSettings();
+        NailPickerOpen=false;
+
         var settings=wardrobe.AppearanceSettings(shape).Where(s=>wardrobe.AppearanceMode || s.Group!="Body shape").ToArray();
         if(settings.Length==0)
         {ImGui.Spacing();ImGui.TextWrapped(wardrobe.AetherformStatus);return;}
-        foreach(var group in settings.GroupBy(s=>s.Group))
-            WorkspacePanels.Section("form-"+group.Key,group.Key,()=>
+        foreach(var group in settings.GroupBy(s=>!wardrobe.AppearanceMode && s.Group is "Body detail" or "Nails"?"Body detail overrides":s.Group))
+            WorkspacePanels.Section("form-"+group.Key,group.Key=="Body detail"?"Body hair":group.Key is "Miqo'te" or "Miqo’te"?"Miqo'te details":group.Key,()=>
             {
                 var remaining=group.ToList();
-                foreach(var leading in remaining.Where(s=>s.Group=="Nails"&&s.Kind=="Choice").ToArray())
+                foreach(var leading in remaining.Where(s=>s.Group!="Nails" || s.Kind=="Choice").ToArray())
                 {DrawFormSetting(leading);remaining.Remove(leading);}
                 foreach(string side in new[]{"fingers","toes"})
                 {
@@ -76,29 +79,31 @@ internal sealed partial class WardrobeLayout
                     var paint=remaining.FirstOrDefault(s=>s.Key=="paint:"+side);
                     var colors=remaining.Where(s=>s.Key.StartsWith("nail:"+stem,StringComparison.Ordinal)).ToArray();
                     if(paint==null||colors.Length!=2)continue;
-                    Controls.Row("nails-"+side,paint.Label,"",()=>
+                    WorkspacePanels.Row("nails-"+side,paint.Label,()=>
                     {
-                        if(!wardrobe.AppearanceMode){bool use=paint.Applied;if(WorkspacePanels.Checkbox("##apply",ref use))wardrobe.SetFormOverride(paint.Key,use);ImGui.SameLine();}
                         ImGui.BeginDisabled(!paint.Enabled||!paint.Applied);bool enabled=paint.Value=="true";
                         bool next=Controls.Switch("##paint",enabled);if(next!=enabled)wardrobe.SetFormSetting(paint.Key,next?"true":"false");ImGui.EndDisabled();
-                        foreach(var color in colors){ImGui.SameLine();ImGui.PushID(color.Key);DrawFormColour(color);ImGui.PopID();}
+                        if(!wardrobe.AppearanceMode)foreach(var color in colors){ImGui.SameLine();ImGui.PushID(color.Key);DrawFormColour(color);ImGui.PopID();}
+                    },wardrobe.AppearanceMode?null:()=>{bool use=paint.Applied;if(WorkspacePanels.Checkbox("##apply",ref use))wardrobe.SetFormOverride(paint.Key,use);});
+                    if(wardrobe.AppearanceMode)WorkspacePanels.Row("colors-"+side,side=="fingers"?"Fingernails":"Toenails",()=>{
+                        foreach(var color in colors){if(color!=colors[0])ImGui.SameLine();ImGui.PushID(color.Key);DrawFormColour(color);ImGui.PopID();}
                     });
                     remaining.Remove(paint);foreach(var color in colors)remaining.Remove(color);
                 }
                 foreach(var setting in remaining)DrawFormSetting(setting);
+                if(!wardrobe.AppearanceMode && group.Key=="Body detail overrides"){
+                    ImGui.TextDisabled("Unchecked settings follow your base appearance.");
+                    if(ImGui.SmallButton("Clear overrides"))wardrobe.ClearFormSettings();
+                }
             });
+        ImGui.TextDisabled("Options supplied by Aetherform");
+        if(ImGui.IsItemHovered())ImGui.SetTooltip(wardrobe.AetherformStatus);
     }
     private void DrawFormSetting(WardrobeSetting setting)
     {
         ImGui.PushID(setting.Key);
-        Controls.Row("row",setting.Label,"",()=>
+        WorkspacePanels.Row("row",setting.Label,()=>
         {
-            if(!wardrobe.AppearanceMode)
-            {
-                bool use=setting.Applied;ImGui.BeginDisabled(!setting.Enabled&&!use);
-                if(WorkspacePanels.Checkbox("##apply",ref use))wardrobe.SetFormOverride(setting.Key,use);
-                ImGui.EndDisabled();ImGui.SameLine();ImGui.SetNextItemWidth(Math.Max(60*S,ImGui.CalcItemWidth()-ImGui.GetFrameHeightWithSpacing()));
-            }
             ImGui.BeginDisabled(!setting.Enabled||!setting.Applied);
             if(setting.Kind=="Toggle")
             {
@@ -113,21 +118,30 @@ internal sealed partial class WardrobeLayout
                 if(value!=setting.Value)wardrobe.SetFormSetting(setting.Key,value);
             }
             ImGui.EndDisabled();
+        },wardrobe.AppearanceMode?null:()=>{
+            bool use=setting.Applied;ImGui.BeginDisabled(!setting.Enabled&&!use);
+            if(WorkspacePanels.Checkbox("##apply",ref use))wardrobe.SetFormOverride(setting.Key,use);
+            ImGui.EndDisabled();
         });
         ImGui.PopID();
     }
+    internal bool NailPickerOpen {get;private set;}
+    internal Vector2 NailColourPoint {get;private set;}
     private void DrawFormColour(WardrobeSetting setting)
     {
         uint color=0xffffffff;
         if(uint.TryParse(setting.Value.TrimStart('#'),System.Globalization.NumberStyles.HexNumber,null,out var rgb))
             color=0xff000000|(rgb&255)<<16|(rgb&0xff00)|(rgb>>16&255);
-        if(WorkspaceControls.Swatch("nail-color",color,setting.Label,false,27))ImGui.OpenPopup("nail-dyes");
+        bool colourClicked=WorkspaceControls.Swatch("nail-color",color,setting.Label,false,27);
+        if(colourClicked)ImGui.OpenPopup("nail-dyes");
+        if(setting.Key=="nail:Finger1")NailColourPoint=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())/2;
         if(!wardrobe.AppearanceMode&&ImGui.BeginPopupContextItem("colour-inheritance"))
         {
             if(ImGui.MenuItem("Use base colour"))wardrobe.SetFormOverride(setting.Key,false);
             ImGui.EndPopup();
         }
         if(!WorkspaceControls.BeginPicker("nail-dyes",296,360))return;
+        NailPickerOpen=true;
         WorkspaceControls.PickerHeading(setting.Label);
         for(int f=0;f<Families.Length;f++)
         {if(f>0)ImGui.SameLine(0,7*S);if(WorkspaceControls.Swatch("family-"+f,Families[f],"Colour family",f==family,26,true,f==7))family=f;}
@@ -148,6 +162,10 @@ internal sealed partial class WardrobeLayout
             if(WorkspaceControls.Swatch("fav-"+dye.Id,dye.Color,dye.Name,false,27))
             {uint c=dye.Color;wardrobe.SetFormSetting(setting.Key,$"#{c&255:X2}{(c>>8)&255:X2}{(c>>16)&255:X2}");ImGui.CloseCurrentPopup();}
         }
+        ImGui.Separator();ImGui.TextDisabled("Selected colour");
+        WorkspaceControls.Swatch("selected-colour",color,setting.Label,false,27);
+        ImGui.SameLine();ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(wardrobe.Dyes.FirstOrDefault(d=>d.Color==color)?.Name??setting.Value);
         WorkspaceControls.EndPicker();
     }
 }

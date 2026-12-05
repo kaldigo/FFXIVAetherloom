@@ -35,10 +35,10 @@ internal sealed partial class WardrobeLayout
     {
         if(browserSlot==null)return;
         if(browserOwner!=wardrobe.Selected || wardrobe.AppearanceMode){CloseGearBrowser();return;}
-        var vp=ImGui.GetMainViewport();var size=Vector2.Min(new Vector2(1300,810)*S,vp.WorkSize-new Vector2(24*S));
+        var vp=ImGui.GetMainViewport();var size=Vector2.Min(new Vector2(1560,960)*S,vp.WorkSize-new Vector2(24*S));
         ImGui.SetNextWindowSize(size,ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowPos(vp.WorkPos+(vp.WorkSize-size)/2,ImGuiCond.Appearing);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg,new Vector4(.11f,.14f,.20f,1));
+        ImGui.PushStyleColor(ImGuiCol.WindowBg,new Vector4(25/255f,32/255f,46/255f,1));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,new Vector2(12*S));
         ImGui.SetNextWindowSizeConstraints(new Vector2(950,600)*S,ImGui.GetMainViewport().WorkSize);
         bool open=true;
@@ -47,11 +47,11 @@ internal sealed partial class WardrobeLayout
         {
             if(!visible)return;
             if(ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)&&ImGui.IsKeyPressed(ImGuiKey.Escape))open=false;
-            ImGui.SetWindowFontScale(1.25f);ImGui.TextUnformatted("Select "+browserSlot.Label.ToLowerInvariant()+" gear");ImGui.SetWindowFontScale(1);
+            ImGui.SetWindowFontScale(1.6f);ImGui.TextUnformatted("Select "+browserSlot.Label.ToLowerInvariant()+" gear");ImGui.SetWindowFontScale(1.15f);
             ImGui.SameLine();ImGui.SetCursorPosX(ImGui.GetWindowWidth()-40*S);if(WorkspaceControls.CloseButton("close-browser",26*S,"Close gear browser"))open=false;
             ImGui.Separator();
-            WorkspacePanels.Footer("gear-browser",48,()=>WorkspaceControls.Split("browser-panes",
-                new("filters",240,BrowserFilters,true),new("results",1,BrowserResults),new("item-preview",350,BrowserPreview,true)),()=>
+            WorkspacePanels.Footer("gear-browser",48,()=>WorkspaceControls.SplitInset("browser-panes",8,
+                new("filters",Math.Min(280,ImGui.GetContentRegionAvail().X/S*.22f),BrowserFilters,true,false,1.15f),new("results",1,BrowserResults,false,false,1.15f),new("item-preview",Math.Min(390,ImGui.GetContentRegionAvail().X/S*.30f),BrowserPreview,true,false,1.15f)),()=>
             {
                 if(ImGui.Button("Empty slot")){wardrobe.RemoveItem(browserSlot.Key);CloseGearBrowser();return;}
                 ImGui.SameLine();ImGui.BeginDisabled(wardrobe.InvisibleItem(browserSlot.Key)==0);
@@ -63,7 +63,7 @@ internal sealed partial class WardrobeLayout
                 if(WorkspacePanels.PrimaryButton("Use item",new Vector2(100*S,32*S)) && browserItem is {} item)
                 {wardrobe.CommitGear(browserSlot.Key,item.Id,browserOptions);CloseGearBrowser();}
                 ImGui.EndDisabled();
-            });
+            },1.15f);
         }
         finally{ImGui.End();ImGui.PopStyleVar();ImGui.PopStyleColor();if(!open)CloseGearBrowser();}
     }
@@ -72,7 +72,7 @@ internal sealed partial class WardrobeLayout
         ImGui.TextUnformatted("Filters");ImGui.SameLine();
         if(ImGui.SmallButton("Clear")){browserFilter=new(Availability:browserFilter.Availability);browserDirty=true;}
         ImGui.Separator();
-        var mode=ChoiceControls.Select("##availability",browserFilter.Availability,new[]{"Owned","All","Missing","Allowed"}.Select(v=>new ChoiceOption(v,v)).ToArray());
+        var mode=WorkspacePanels.Segments("availability",browserFilter.Availability,["Owned","All","Missing"]);
         if(mode!=browserFilter.Availability){browserFilter=browserFilter with{Availability=mode};browserDirty=true;}
         ImGui.Spacing();ImGui.TextUnformatted("Job / role");
         var roles=new[]{"Tanks","Healers","Melee","Ranged","Casters","Crafters","Gatherers"}.Select(role=>new ChoiceOption("role:"+role,role));
@@ -80,8 +80,8 @@ internal sealed partial class WardrobeLayout
         ImGui.SetNextItemWidth(-1);ImGui.InputTextWithHint("##job-search","Job name or abbreviation",ref browserJobSearch,80);
         var job=ChoiceControls.Select("##browser-job",browserFilter.Job,jobs.Where(j=>j.Id.Length==0||j.Id==browserFilter.Job||j.Id.Contains(browserJobSearch,StringComparison.OrdinalIgnoreCase)||j.Label.Contains(browserJobSearch,StringComparison.OrdinalIgnoreCase)).ToArray());
         if(job!=browserFilter.Job){browserFilter=browserFilter with{Job=job};browserDirty=true;}
-        ImGui.Spacing();ImGui.TextUnformatted("Source");
-        if(ImGui.CollapsingHeader("Acquisition routes",ImGuiTreeNodeFlags.DefaultOpen))
+        ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
+        if(ImGui.TreeNodeEx("Source",ImGuiTreeNodeFlags.DefaultOpen|ImGuiTreeNodeFlags.NoTreePushOnOpen))
             foreach(var route in new[]{"Crafting","Gil vendors","Dungeons","Trials","Raids","Tomestones","Scrips","Hunts","Quests","PvP","Seasonal events","Online Store","Unknown"})
             {
                 var selected=browserFilter.Source.Split('|',StringSplitOptions.RemoveEmptyEntries).ToHashSet();bool active=selected.Contains(route);
@@ -95,14 +95,15 @@ internal sealed partial class WardrobeLayout
         ImGui.Spacing();
         void Range(string label,int low,int high,int max,Action<int,int> set)
         {
-            ImGui.PushID(label);ImGui.TextUnformatted(label);ImGui.SetNextItemWidth(78*S);
-            bool changed=ImGui.InputInt("##min",ref low,0);ImGui.SameLine();ImGui.TextUnformatted("–");ImGui.SameLine();ImGui.SetNextItemWidth(78*S);
+            ImGui.PushID(label);ImGui.AlignTextToFramePadding();ImGui.TextUnformatted(label);ImGui.SameLine(100*S);ImGui.SetNextItemWidth(56*S);
+            bool changed=ImGui.InputInt("##min",ref low,0);ImGui.SameLine();ImGui.TextUnformatted("-");ImGui.SameLine();ImGui.SetNextItemWidth(56*S);
             changed|=ImGui.InputInt("##max",ref high,0);if(changed){set(Math.Clamp(low,0,max),Math.Clamp(high,0,max));browserDirty=true;}ImGui.PopID();
         }
         Range("Equip level",browserFilter.MinLevel,browserFilter.MaxLevel,100,(a,b)=>browserFilter=browserFilter with{MinLevel=a,MaxLevel=b});
         Range("Item level",browserFilter.MinItemLevel,browserFilter.MaxItemLevel,999,(a,b)=>browserFilter=browserFilter with{MinItemLevel=a,MaxItemLevel=b});
         ImGui.Spacing();ImGui.TextUnformatted("Dye channels");
-        string dye=ChoiceControls.Select("##channels",browserFilter.DyeChannels.ToString(),[new("-1","Any"),new("0","None"),new("1","One"),new("2","Two")]);
+        string dye=WorkspacePanels.Segments("channels",browserFilter.DyeChannels switch{-1=>"Any",0=>"None",1=>"1",_=>"2"},["Any","None","1","2"]);
+        if(dye=="Any")dye="-1";else if(dye=="None")dye="0";
         if(int.TryParse(dye,out int channels)&&channels!=browserFilter.DyeChannels){browserFilter=browserFilter with{DyeChannels=channels};browserDirty=true;}
         bool wearable=browserFilter.WearableOnly;
         if(WorkspacePanels.Checkbox("Wearable by current appearance",ref wearable)){browserFilter=browserFilter with{WearableOnly=wearable};browserDirty=true;}
@@ -121,7 +122,7 @@ internal sealed partial class WardrobeLayout
             browserOwnership=wardrobe.OwnershipSnapshot;browserDirty=false;
         }
         ImGui.TextDisabled($"{browserResults.Length} items");
-        float stride=52*S+ImGui.GetTextLineHeight()+2*ImGui.GetStyle().ItemSpacing.Y,height=ImGui.GetContentRegionAvail().Y;
+        float stride=80*S+ImGui.GetStyle().ItemSpacing.Y,height=ImGui.GetContentRegionAvail().Y;
         ImGui.SetNextWindowContentSize(new Vector2(0,browserResults.Length*stride));
         if(ImGui.BeginChild("gear-results",Vector2.Zero,false))
         {
@@ -131,9 +132,10 @@ internal sealed partial class WardrobeLayout
             for(int i=first;i<last;i++)
             {
                 var item=browserResults[i];string status=wardrobe.Availability(item.Id);
-                string detail=(item.SourceDetail.Length>0?item.SourceDetail:item.Sources.Replace('|',','))+" · "+status;
-                if(WorkspaceControls.Tile("gear-"+item.Id,item.Name,detail,wardrobe.Icon(item.Icon),browserItem?.Id==item.Id,status=="Missing",ImGui.GetContentRegionAvail().X))SelectBrowserItem(item);
-                ImGui.TextDisabled($"Lv. {item.Level} · IL {item.ItemLevel} · {item.Jobs}");
+                if(status is "Inventory" or "Armoury Chest" or "Equipped" or "Glamour Dresser" or "Armoire")status="Owned";
+                else if(status=="Source exemption")status="Exempt";
+                string detail=item.SourceDetail.Length>0?item.SourceDetail:item.Sources.Replace('|',',');
+                if(WorkspacePanels.ItemCard("gear-"+item.Id,item.Name,detail,$"{item.Jobs}   Lv. {item.Level}   IL {item.ItemLevel}",status,wardrobe.Icon(item.Icon),browserItem?.Id==item.Id))SelectBrowserItem(item);
             }
             if(browserResults.Length==0)ImGui.TextWrapped("No matching gear. Try All availability or clear a filter.");
         }
@@ -148,20 +150,24 @@ internal sealed partial class WardrobeLayout
             foreach(var setting in browserSettings)browserOptions.TryAdd(setting.Key,setting.Value);
         }
         wardrobe.PreviewGear(browserSlot!.Key,item.Id,browserOptions);
-        float height=Math.Max(160*S,ImGui.GetContentRegionAvail().Y-(browserSettings.Length*44+100)*S);
+        float height=Math.Max(160*S,ImGui.GetContentRegionAvail().Y-(browserSettings.Length*42+155)*S);
         if(ImGui.BeginChild("browser-character",new Vector2(0,height),false,ImGuiWindowFlags.NoScrollbar|ImGuiWindowFlags.NoScrollWithMouse))wardrobe.DrawPreview();
-        ImGui.EndChild();ImGui.TextWrapped(item.Name);ImGui.TextDisabled(item.SourceDetail);ImGui.Separator();
-        ImGui.TextUnformatted("Gear configuration");
-        ImGui.TextWrapped(wardrobe.GearConfigurationStatus);
+        ImGui.EndChild();
+        WorkspacePanels.CameraToolbar("browser-camera",wardrobe.AdjustCamera,wardrobe.ResetCamera);
+        ImGui.Spacing();
+        ImGui.TextWrapped(item.Name);ImGui.TextDisabled(item.SourceDetail);ImGui.Spacing();
+        WorkspacePanels.Section("gear-config","Gear configuration",()=>{
         foreach(var setting in browserSettings)
         {
-            ImGui.PushID(setting.Key);Controls.Row("setting",setting.Label,"",()=>
+            ImGui.PushID(setting.Key);WorkspacePanels.Row("setting",setting.Label,()=>
             {
                 string current=browserOptions.GetValueOrDefault(setting.Key,setting.Value);
                 if(setting.Kind=="Toggle")
                 {bool next=Controls.Switch("##toggle",current=="true");browserOptions[setting.Key]=next?"true":"false";}
                 else browserOptions[setting.Key]=ChoiceControls.Select("##choice",current,setting.Choices.Select(v=>new ChoiceOption(v,v.StartsWith("[AL]",StringComparison.OrdinalIgnoreCase)?v[4..].Trim():v)).ToArray());
-            },setting.Kind=="Toggle"?FieldLayout.Switch:FieldLayout.Flexible);ImGui.PopID();
+            });ImGui.PopID();
         }
+        ImGui.Spacing();ImGui.TextWrapped(wardrobe.GearConfigurationStatus);
+        });
     }
 }

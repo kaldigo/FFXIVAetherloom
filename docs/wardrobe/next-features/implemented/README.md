@@ -12,19 +12,31 @@ This is a source implementation on coordinated feature branches, not a published
 - Pending gear settings retain stable identities and survive reopening. Browsing, cancelling, closing and switching designs do not commit candidates.
 - Aetherform Wardrobe API v1 and isolated preview resource contexts. Its ordinary generation and permanent activation policy are unchanged.
 
-## Visual comparison
+## Visual comparison — corrected implementation
 
-| Area | Approved concept | Actual controls |
-| --- | --- | --- |
-| Appearance mode | [Concept](../appearance-mode-v1.png) | [Implementation](appearance-mode.png) |
-| Outfit appearance | [Concept](../outfit-appearance-v1.png) | [Implementation](outfit-details.png) |
-| Expanded browser | [Concept](../expanded-gear-browser-v1.png) | [Implementation](gear-browser.png) |
+These captures were inspected against the approved concepts, then adjusted and rendered again. Appearance and browser captures use the concepts' 1568 × 1000 canvas; outfit appearance uses 1586 × 992. Constrained layouts use 1000 × 760.
 
-[The retained quick picker](items.png) and [narrow appearance layout](appearance-narrow.png) are also captured. The implementation uses the application's actual font metrics and shared control sizing; character artwork in the fixture is illustrative. The approved concepts remain the visual target for subsequent polish.
+| Area | Approved concept | Actual controls | Comparison |
+| --- | --- | --- | --- |
+| Appearance mode | [Concept](../appearance-mode-v1.png) | [Implementation](appearance-mode.png), [colour picker open](appearance-colour.png) | Library/editor/preview proportions now match; underline tabs, flat outlined groups, aligned fields, separate nail colours, assignment context and paired footer actions replace the earlier cards. |
+| Outfit appearance | [Concept](../outfit-appearance-v1.png) | [Implementation](outfit-details.png) | Compact base card, outlined Hair & face disclosure, left-side apply checkboxes, combined paint/colour rows, metadata chips, full-body preview and equally sized actions. |
+| Expanded browser | [Concept](../expanded-gear-browser-v1.png) | [Implementation](gear-browser.png) | Segmented availability/dye filters, compact source controls, inline level ranges, job/level chips and ownership badges inside cards, camera toolbar and outlined refit configuration. |
+
+The [quick picker](items.png) remains available. See the narrow [appearance](appearance-narrow.png), [outfit](outfit-narrow.png) and [browser](gear-browser-narrow.png) layouts: controls and actions remain accessible, while long content scrolls independently. Text tabs wrap if needed, and narrow library toolbars use a separate action row.
+
+The preview and shell share the same opt-in slate backdrop sampler; the browser supplies its own matching solid backdrop to the native renderer. A small split-table overflow was removed. The preview fixture now uses a transparent full-body illustration instead of a face close-up or artwork with a baked-in background. This does not demonstrate native rendering or Aetherform refits. Sample result icons are reused fixture artwork; the game supplies real item icons and source/ownership data.
+
+The controls follow the concepts within the application's font and native ImGui behavior. The sample library and acquisition results differ from the concept's illustrative content. Colour families use the existing native-style family selector, rather than showing a fictitious curated palette. Empty unsupported race sections are not fabricated. The assignment strip reports configured assignments, not an assertion that a particular rule is currently active.
 
 ## Validation
 
-Aetherloom builds and passes ownership/application, import/metadata, appearance priority/restoration, restart persistence, shared-base migration/idempotence, Steward item-reference and gear-filter checks. The seven Python acquisition-catalogue checks pass. Aetherglass passes 21 existing regressions. Eight UI scenes cover the new views, quick-picker scrolling past 24 items, global mode state, browser cancellation and switching designs; a 1000-pixel layout capture checks constrained width. Aetherform testing builds and passes focused wardrobe-contract, preset and body-configuration checks.
+Aetherloom and the standalone renderer build. The ownership/application, import/metadata and appearance persistence/filter suites pass, as do the 21 Aetherglass regressions. Twelve rendered UI scenarios include the three new screens, an actually opened nail-colour popup, the retained quick picker, scrolling past item 24, global mode persistence, cancellation, switching designs and the three narrow layouts. Camera toolbar actions enqueue the existing rotation/zoom inputs; native camera/refit acceptance remains below.
+
+## Fixture artwork
+
+The [transparent character cutout](https://github.com/kaldigo/FFXIV-AetherglassUI/blob/codex/aetherloom-workspaces/WardrobePreview/character-cutout.png) was produced with the built-in imagegen tool from the approved appearance-mode concept. It is only embedded in the desktop preview project. All surrounding controls, layout and popups are captures of the real ImGui implementation.
+
+Final cleanup prompt: “Clean this cutout's alpha mask. Keep the full character exactly as is, full body including boots, tail, hair and ears. The person and clothes must be fully opaque. Remove the soft glowing cloudy halo behind and around her entirely. Everywhere outside the character silhouette must have alpha zero, with normal antialiasing only along the edges of clothing/hair. No shadow, no background color, no backdrop, no halo. Transparent PNG cutout.”
 
 ## Native acceptance still required
 

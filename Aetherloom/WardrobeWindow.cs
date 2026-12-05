@@ -619,6 +619,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         Save();
     }
     public void ResetCamera()=>preview.ResetCamera();
+    public void AdjustCamera(float turn,float zoom)=>preview.AdjustCamera(turn,zoom);
     public string PreviewHand
     {
         get
@@ -664,6 +665,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public void DrawPreview()
     {
         PrepareProjection();
+        preview.BrowserBackdrop=gearPreview!=null;
         if(projectionError!=null){preview.Draw(null);ImGui.TextWrapped(projectionError);return;}
         preview.Draw(BrowserProjection()??projection);
     }
