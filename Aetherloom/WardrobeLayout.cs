@@ -134,10 +134,11 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
     private static readonly string[] Tabs=["Gear","Accessories","Appearance","Details","Assignments"];
     private static readonly uint[] Families=[0xffececec,0xff3030be,0xff4285aa,0xff55ddeb,0xff539d65,0xffd98861,0xffc075a1,0xffbba180];
     private static float S=>WorkspaceControls.Scale;
+    internal Dictionary<string,float> UiFontHeights {get;}=[];
 
     public void Draw(Action close)
     {
-        ImGui.SetWindowFontScale(1.15f);
+        UiFontHeights.Clear();UiFontHeights["Root"]=ImGui.GetTextLineHeight();
         shell.Close=close;
         shell.BackdropSampler=WorkspacePanels.BackdropColor;
         var teal=new Vector4(.22f,.53f,.50f,.76f);
@@ -154,7 +155,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             var margin=new Vector2(size*.10f);
             ImGui.GetWindowDrawList().AddImage(mark,p-margin,p+new Vector2(size)+margin,new Vector2(.18f),new Vector2(.82f));
         });
-        } finally { ImGui.PopStyleColor(6); ImGui.SetWindowFontScale(1); }
+        } finally { ImGui.PopStyleColor(6); }
     }
     private bool settingsOpen;
     internal void ShowSettings()=>settingsOpen=true;
@@ -164,7 +165,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         if(settingsOpen)
             WorkspaceControls.Split("settings-panes",new("navigation",250,SettingsNavigation,true),new("settings",1,SettingsPage));
         else WorkspaceControls.Split("wardrobe-panes",
-            new("designs",Math.Min(300,ImGui.GetContentRegionAvail().X/S*.22f),Sidebar,true,true,1.25f),new("editor",1,Editor,false,false,1.15f),new("character",Math.Min(wardrobe.AppearanceMode?420:390,ImGui.GetContentRegionAvail().X/S*.30f),PreviewPanel,true,true,1.15f));
+            new("designs",Math.Min(300,ImGui.GetContentRegionAvail().X/S*.22f),Sidebar,true,true,1),new("editor",1,Editor,false,false,1),new("character",Math.Min(wardrobe.AppearanceMode?420:390,ImGui.GetContentRegionAvail().X/S*.30f),PreviewPanel,true,true,1));
     }
 
     private static readonly (string Key,string Label,Vector2[][] Paths)[] PreviewActions=[
@@ -176,11 +177,13 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         ("Reset","Reset camera",[[new(-.22f,-.02f),new(-.10f,-.16f),new(.12f,-.16f),new(.22f,-.01f),new(.15f,.14f),new(-.03f,.18f)],[new(-.23f,-.17f),new(-.23f,-.01f),new(-.06f,-.01f)]])];
     private void PreviewPanel()
     {
-        float height=Math.Max(1,ImGui.GetContentRegionAvail().Y-60*S);
+        UiFontHeights["Preview"]=ImGui.GetTextLineHeight();
+        bool wrapToolbar=!wardrobe.AppearanceMode&&ImGui.GetContentRegionAvail().X<280*S;
+        float height=Math.Max(1,ImGui.GetContentRegionAvail().Y-(wrapToolbar?88:60)*S);
         if(ImGui.BeginChild("character-image",new Vector2(0,height),false,ImGuiWindowFlags.NoScrollbar|ImGuiWindowFlags.NoScrollWithMouse)){if(browserSlot==null)wardrobe.DrawPreview();}ImGui.EndChild();
         float right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X-12*S;
         if(wardrobe.AppearanceMode){ImGui.SetCursorPosX(right-36*S);if(WorkspacePanels.IconButton("reset-camera","rotate-left",new Vector2(36*S),"Reset camera"))wardrobe.ResetCamera();return;}
-        bool compact=ImGui.GetContentRegionAvail().X<320*S;if(compact)ImGui.SetWindowFontScale(1);
+        bool compact=ImGui.GetContentRegionAvail().X<320*S;float toolbarY=ImGui.GetCursorPosY();
         ImGui.SetCursorPosX(ImGui.GetCursorPosX()+(compact?8:12)*S);
         foreach(var (key,label,paths) in PreviewActions.Take(4)){
             if(key!="Weapon")ImGui.SameLine(0,(compact?4:8)*S);ImGui.BeginDisabled(wardrobe.Selected==Guid.Empty);
@@ -188,8 +191,11 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             bool clicked=WorkspaceControls.RoundAction(label,state==true,(dl,c,side,color)=>{foreach(var path in paths)for(int i=1;i<path.Length;i++)dl.AddLine(c+side*path[i-1],c+side*path[i],color,1.5f*S);},tint,label+" - "+(state switch{true=>"On",false=>"Off",null=>"Disabled (keep current setting)"}),compact?26:30);
             ImGui.EndDisabled();if(clicked)wardrobe.ToggleDisplay(key);
         }
-        ImGui.SameLine(0,(compact?8:12)*S);var p=ImGui.GetCursorScreenPos();ImGui.GetWindowDrawList().AddLine(p+new Vector2(0,5*S),p+new Vector2(0,25*S),0x80756a5c);
-        ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX()+(compact?8:12)*S,right-(compact?112:136)*S));
+        if(wrapToolbar){ImGui.SetCursorPosY(toolbarY+34*S);ImGui.SetCursorPosX(12*S);}
+        else{
+            ImGui.SameLine(0,(compact?8:12)*S);var p=ImGui.GetCursorScreenPos();ImGui.GetWindowDrawList().AddLine(p+new Vector2(0,5*S),p+new Vector2(0,25*S),0x80756a5c);
+            ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX()+(compact?8:12)*S,right-(compact?112:136)*S));
+        }
         ImGui.BeginGroup();var start=ImGui.GetCursorScreenPos();ImGui.AlignTextToFramePadding();ImGui.TextUnformatted("Draw");ImGui.SameLine();bool current=wardrobe.DisplayOption("Draw")==true;bool next=Controls.Switch("preview-draw",current);if(next!=current)wardrobe.ToggleDisplay("Draw");ImGui.EndGroup();
         ImGui.GetWindowDrawList().AddRect(start-new Vector2(7,4)*S,ImGui.GetItemRectMax()+new Vector2(7,4)*S,0x80756a5c,12*S);
         ImGui.SameLine();ImGui.SetCursorPosX(right-30*S);if(WorkspacePanels.IconButton("reset-camera","rotate-left",new Vector2(30*S),"Reset camera; leave weapon state unchanged"))wardrobe.ResetCamera();
@@ -207,13 +213,14 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
     private bool focusName;
     private void Sidebar()
     {
-        ImGui.SetCursorPosY(16*S);
+        ImGui.SetCursorPosY(12*S);
         ImGui.Indent(18*S);
         try { DrawSidebar(); }
         finally { ImGui.Unindent(18*S); }
     }
     private void DrawSidebar()
     {
+        UiFontHeights["Sidebar"]=ImGui.GetTextLineHeight();
         if(revealed!=wardrobe.Selected)
         {
             revealed=wardrobe.Selected;
@@ -222,7 +229,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             for(var current=folder;current.Length>0;current=WardrobeLibrary.Parent(current))expanded.Add(current);
         }
         if(!wardrobe.Folders.Contains(folder))folder="";
-        var appearance=WorkspacePanels.JoinedSwitch("library-mode",wardrobe.AppearanceMode,"Wardrobe","Appearance",new Vector2(ImGui.GetWindowWidth()-36*S,39*S),true);
+        var appearance=WorkspacePanels.JoinedSwitch("library-mode",wardrobe.AppearanceMode,"Wardrobe","Appearance",new Vector2(ImGui.GetWindowWidth()-36*S,30*S),true);
         if(appearance!=wardrobe.AppearanceMode){CloseGearBrowser();wardrobe.AppearanceMode=appearance;Tab=appearance?"Body detail":"Gear";startupTab=Tab;ClearAssignmentDraft();}
         ImGui.Spacing();
         SidebarActions();
@@ -328,7 +335,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             foreach(var item in designs[parent])
             {
                 var assigned=wardrobe.DesignAssignments(item.Id).ToArray();
-                if(WorkspaceControls.TreeRow(item.Id.ToString(),item.Name,item.Id==wardrobe.Selected,false,null,wardrobe.AppearanceMode?32:36,wardrobe.IsFavourite(item.Id),assigned.Length>0))
+                if(WorkspaceControls.TreeRow(item.Id.ToString(),item.Name,item.Id==wardrobe.Selected,false,null,wardrobe.AppearanceMode?28:30,wardrobe.IsFavourite(item.Id),assigned.Length>0))
                 {wardrobe.Select(item.Id);folder=parent;}
                 if(assigned.Length>0)
                 {
@@ -463,6 +470,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
     private void Editor()=>EditorContent();
     private void EditorContent()
     {
+        UiFontHeights["Editor"]=ImGui.GetTextLineHeight();
         if(assignmentEditorDesign.HasValue && assignmentEditorDesign!=wardrobe.Selected)
             ClearAssignmentDraft();
         assignmentEditorDesign=wardrobe.Selected;
@@ -470,12 +478,12 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         ImGui.SetCursorPosY(ImGui.GetCursorPosY()+8*S);
         var start=ImGui.GetCursorScreenPos();float available=ImGui.GetContentRegionAvail().X;
         if(wardrobe.AppearanceMode){
-            WorkspacePanels.Heading(wardrobe.Title,32,Math.Max(100*S,available-220*S));ImGui.SameLine(0,10*S);
+            WorkspacePanels.Heading(wardrobe.Title,22,Math.Max(100*S,available-220*S));ImGui.SameLine(0,10*S);
             FavouriteAction();ImGui.SameLine(0,10*S);
             var audience=wardrobe.AppearanceSummary.Split([" · "," - "],StringSplitOptions.RemoveEmptyEntries);
             WorkspacePanels.Badge(audience.FirstOrDefault()??"Appearance","race");ImGui.SameLine(0,10*S);WorkspacePanels.Badge(audience.LastOrDefault()??"","female");
         }else{
-            WorkspacePanels.Heading(wardrobe.Title,32,Math.Max(100*S,available-210*S));ImGui.SameLine(0,10*S);
+            WorkspacePanels.Heading(wardrobe.Title,22,Math.Max(100*S,available-210*S));ImGui.SameLine(0,10*S);
             FavouriteAction();
             ImGui.SameLine();ImGui.SetCursorScreenPos(new Vector2(start.X+available-176*S,start.Y+3*S));ImGui.AlignTextToFramePadding();ImGui.TextUnformatted("Ownership bypass");ImGui.SameLine();
             bool bypass=Controls.Switch("ownership-bypass",wardrobe.BypassOwnership);if(bypass!=wardrobe.BypassOwnership)wardrobe.BypassOwnership=bypass;
@@ -484,11 +492,12 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         }
         ImGui.Dummy(new Vector2(0,6*S));
         var labels=wardrobe.AppearanceMode?new[]{"Character","Body shape","Body detail","Assignments"}:Tabs;
-        string tab=WorkspacePanels.Tabs("wardrobe-tabs",startupTab??(labels.Contains(Tab)?Tab:labels[0]),labels,wardrobe.AppearanceMode?20:10);
+        string tab=WorkspacePanels.Tabs("wardrobe-tabs",startupTab??(labels.Contains(Tab)?Tab:labels[0]),labels,wardrobe.AppearanceMode?10:6);
         if(Tab=="Assignments" && tab!=Tab)ClearAssignmentDraft();
         Tab=tab;startupTab=null;
-        WorkspacePanels.Footer("active-tab",100,()=>
+        WorkspacePanels.Footer("active-tab",82,()=>
         {
+        UiFontHeights["Form"]=ImGui.GetTextLineHeight();
         if(tab=="Character")DrawCharacterEditor();
         else if(tab is "Body shape" or "Body detail")DrawFormSettings(tab=="Body shape");
         else if(tab=="Appearance")
@@ -518,7 +527,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         else if(tab=="Details") DrawDetails();
         else if(tab=="Assignments") DrawAssignments();
         else DrawEquipment(tab=="Accessories");
-        },EditorActions,1.2f);
+        },EditorActions,1);
     }
     private void FavouriteAction()
     {
@@ -531,7 +540,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
     internal Vector2 FavouriteActionPoint {get;private set;}
     private void EditorActions()
     {
-        ImGui.SetWindowFontScale(1.3f);
+        UiFontHeights["Actions"]=ImGui.GetTextLineHeight();
         bool plate=!wardrobe.AppearanceMode;
         float plateWidth=ImGui.CalcTextSize("Copy to glamour plate").X+20*S;
         float contextWidth=ImGui.GetContentRegionAvail().X-(plate?plateWidth+ImGui.GetStyle().ItemSpacing.X:0);
@@ -546,11 +555,11 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             ImGui.EndDisabled();ImGui.PopStyleVar();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))ImGui.SetTooltip(wardrobe.PlateStatus);
         }
-        ImGui.SetCursorPosY(ImGui.GetWindowHeight()-22*S-36*S);
+        ImGui.SetCursorPosY(ImGui.GetWindowHeight()-16*S-30*S);
         ImGui.BeginDisabled(!wardrobe.HasCharacter||wardrobe.Selected==Guid.Empty);
-        if(WorkspacePanels.PrimaryButton(wardrobe.AppearanceMode?"Apply appearance":"Apply to character",new Vector2(Math.Max(80*S,(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)/2),36*S)))wardrobe.ApplyToCharacter();
+        if(WorkspacePanels.PrimaryButton(wardrobe.AppearanceMode?"Apply appearance":"Apply to character",new Vector2(Math.Max(80*S,(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)/2),30*S)))wardrobe.ApplyToCharacter();
         ImGui.EndDisabled();ImGui.SameLine();ImGui.BeginDisabled(!wardrobe.HasCharacter);
-        if(ImGui.Button("Reset character",new Vector2(Math.Max(80*S,ImGui.GetContentRegionAvail().X),36*S)))wardrobe.ResetCharacter();
+        if(ImGui.Button("Reset character",new Vector2(Math.Max(80*S,ImGui.GetContentRegionAvail().X),30*S)))wardrobe.ResetCharacter();
         ImGui.EndDisabled();
     }
     private string? startupTab;

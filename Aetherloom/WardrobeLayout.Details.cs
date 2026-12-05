@@ -24,7 +24,7 @@ internal sealed partial class WardrobeLayout
         if(wardrobe.AppearanceMode){
             ImGui.AlignTextToFramePadding();ImGui.TextUnformatted("Appearance presets");if(available>ImGui.CalcTextSize("Appearance presets").X+110*S){ImGui.SameLine();ImGui.SetCursorPosX(right-3*28*S-2*10*S);}
         }
-        float width=wardrobe.AppearanceMode?28*S:(available-3*8*S)/4;float height=(wardrobe.AppearanceMode?28:34)*S;
+        float width=wardrobe.AppearanceMode?28*S:(available-3*8*S)/4;float height=28*S;
         if(WorkspacePanels.IconButton("new-design","plus",new(width,height),"New "+(wardrobe.AppearanceMode?"appearance":"design"))){newName="";ImGui.OpenPopup("new-design");}
         ImGui.SameLine(0,(wardrobe.AppearanceMode?10:8)*S);
         if(WorkspacePanels.IconButton("new-folder","folder",new(width,height),"New folder")){folderName="";ImGui.OpenPopup("new-folder");}
@@ -329,14 +329,14 @@ internal sealed partial class WardrobeLayout
 
     private void SettingsNavigation()
     {
-        ImGui.SetWindowFontScale(1.3f);ImGui.TextUnformatted("Settings");ImGui.SetWindowFontScale(1.15f);
+        WorkspacePanels.Heading("Settings",18);UiFontHeights["SettingsNavigation"]=ImGui.GetTextLineHeight();
         ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
         if(ImGui.Button("Back to wardrobe",new Vector2(-1,0)))settingsOpen=false;
         ImGui.Spacing();ImGui.Selectable("Ownership and exports",true);
     }
     private void SettingsPage()
     {
-        ImGui.SetWindowFontScale(1.6f);ImGui.TextUnformatted("Ownership and exports");ImGui.SetWindowFontScale(1.15f);
+        WorkspacePanels.Heading("Ownership and exports",22);UiFontHeights["SettingsFields"]=ImGui.GetTextLineHeight();
         ImGui.Spacing();
         WorkspacePanels.Section("ownership","Ownership restrictions",()=>{
             ImGui.TextWrapped("Choose which sources require an item in your dresser, armoire, inventory, armoury chest or equipped gear.");

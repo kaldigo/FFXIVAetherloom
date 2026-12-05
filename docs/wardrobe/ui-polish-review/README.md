@@ -1,5 +1,7 @@
 # Aetherloom UI polish review
 
+**Sizing correction:** [Current 1180 × 730 renders and font-scale measurements](../ui-scale-review/README.md) supersede these earlier captures for control-size acceptance.
+
 [Compare the three recent mockups against the current UI](mockup-comparison.html) · [Element-by-element audit](mockup-audit.md)
 
 [Open the implementation-history before/after gallery](index.html)

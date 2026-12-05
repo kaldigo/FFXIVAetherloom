@@ -1,5 +1,7 @@
 # Recent mockup correction review - 5 December 2026
 
+**Sizing correction:** [Current 1180 × 730 renders and font-scale measurements](../ui-scale-review/README.md) supersede these earlier captures for control-size acceptance.
+
 Only `appearance-mode-v1.png`, `outfit-appearance-v1.png` and `expanded-gear-browser-v1.png` are visual references. The original audit is preserved in [mockup-audit.md](mockup-audit.md). This is the subsequent implementation review, not a claim of pixel identity with generated artwork.
 
 [Open reference/current pairs](mockup-comparison.html) · [All 38 before/after views](index.html)

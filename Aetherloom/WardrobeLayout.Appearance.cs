@@ -81,13 +81,13 @@ internal sealed partial class WardrobeLayout
                         var colors=remaining.Where(s=>s.Key.StartsWith("nail:"+stem,StringComparison.Ordinal)).ToArray();if(paint==null||colors.Length!=2)continue;
                         void Paint(){ImGui.BeginDisabled(!paint.Enabled||!paint.Applied);bool enabled=paint.Value=="true",next=Controls.Switch("##paint",enabled);if(next!=enabled)wardrobe.SetFormSetting(paint.Key,next?"true":"false");ImGui.EndDisabled();}
                         void Colours(){foreach(var color in colors){if(color!=colors[0])ImGui.SameLine(0,8*S);ImGui.PushID(color.Key);DrawFormColour(color);ImGui.PopID();}}
-                        if(wardrobe.AppearanceMode)WorkspacePanels.Row("paint-"+side,paint.Label,Paint,height:43);
+                        if(wardrobe.AppearanceMode)WorkspacePanels.Row("paint-"+side,paint.Label,Paint,height:32);
                         else WorkspacePanels.PaintRow("paint-"+side,paint.Label,Paint,side=="fingers"?"Fingernail colours":"Toenail colours",Colours,()=>{bool use=paint.Applied;if(WorkspacePanels.Checkbox("##apply",ref use))wardrobe.SetFormOverride(paint.Key,use);});
                         remaining.Remove(paint);foreach(var color in colors)remaining.Remove(color);
                     }
                     if(wardrobe.AppearanceMode)foreach(string side in new[]{"Finger","Toe"}){
                         var colors=group.Where(s=>s.Key.StartsWith("nail:"+side,StringComparison.Ordinal)).ToArray();
-                        if(colors.Length>0)WorkspacePanels.Row("colours-"+side,side=="Finger"?"Fingernails":"Toenails",()=>{foreach(var color in colors){if(color!=colors[0])ImGui.SameLine(0,8*S);ImGui.PushID(color.Key);DrawFormColour(color);ImGui.PopID();}},height:43);
+                        if(colors.Length>0)WorkspacePanels.Row("colours-"+side,side=="Finger"?"Fingernails":"Toenails",()=>{foreach(var color in colors){if(color!=colors[0])ImGui.SameLine(0,8*S);ImGui.PushID(color.Key);DrawFormColour(color);ImGui.PopID();}},height:32);
                     }
                     foreach(var setting in remaining)DrawFormSetting(setting);
                 }
@@ -121,7 +121,7 @@ internal sealed partial class WardrobeLayout
             bool use=setting.Applied;ImGui.BeginDisabled(!setting.Enabled&&!use);
             if(WorkspacePanels.Checkbox("##apply",ref use))wardrobe.SetFormOverride(setting.Key,use);
             ImGui.EndDisabled();
-        },fieldWidth:wardrobe.AppearanceMode?(setting.Race>0?128:0):420,labelFraction:setting.Race>0&&wardrobe.AppearanceMode?.24f:.30f,height:wardrobe.AppearanceMode?43:38);
+        },fieldWidth:wardrobe.AppearanceMode?(setting.Race>0?128:0):420,labelFraction:setting.Race>0&&wardrobe.AppearanceMode?.24f:.30f,height:wardrobe.AppearanceMode?32:30);
         ImGui.PopID();
     }
     internal bool NailPickerOpen {get;private set;}
@@ -136,7 +136,7 @@ internal sealed partial class WardrobeLayout
         if(!wardrobe.AppearanceMode && ImGui.BeginPopupContextItem("colour-inheritance")){if(ImGui.MenuItem("Use base colour"))wardrobe.SetFormOverride(setting.Key,false);ImGui.EndPopup();}
         var anchor=new Vector2(swatchMax.X+80*S,centre.Y-90*S);
         if(!WorkspaceControls.BeginPicker("nail-dyes",288,390,anchor))return;
-        ImGui.SetWindowFontScale(1.125f);NailPickerOpen=true;
+        ImGui.SetWindowFontScale(1);UiFontHeights["Palette"]=ImGui.GetTextLineHeight();NailPickerOpen=true;
         var dl=ImGui.GetWindowDrawList();var pos=ImGui.GetWindowPos();var size=ImGui.GetWindowSize();float pointerY=Math.Clamp(centre.Y,pos.Y+45*S,Math.Max(pos.Y+45*S,pos.Y+size.Y-20*S));
         var vp=ImGui.GetMainViewport();dl.PushClipRect(vp.WorkPos,vp.WorkPos+vp.WorkSize,false);uint bg=ImGui.GetColorU32(ImGuiCol.PopupBg),border=ImGui.GetColorU32(ImGuiCol.Border);
         var tip=new Vector2(pos.X-10*S,pointerY);dl.AddTriangleFilled(tip,new(pos.X+1,pointerY-10*S),new(pos.X+1,pointerY+10*S),bg);dl.AddLine(tip,new(pos.X,pointerY-10*S),border);dl.AddLine(tip,new(pos.X,pointerY+10*S),border);dl.PopClipRect();

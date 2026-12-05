@@ -51,11 +51,11 @@ internal sealed partial class WardrobeLayout
             var browserPos=ImGui.GetWindowPos();var browserEnd=browserPos+ImGui.GetWindowSize();
             BrowserFitsViewport=browserPos.X>=vp.WorkPos.X-1 && browserPos.Y>=vp.WorkPos.Y-1 && browserEnd.X<=vp.WorkPos.X+vp.WorkSize.X+1 && browserEnd.Y<=vp.WorkPos.Y+vp.WorkSize.Y+1;
             if(ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)&&ImGui.IsKeyPressed(ImGuiKey.Escape))open=false;
-            ImGui.SetWindowFontScale(1);WorkspacePanels.Heading("Select "+browserSlot.Label.ToLowerInvariant()+" gear",24);
+            ImGui.SetWindowFontScale(1);WorkspacePanels.Heading("Select "+browserSlot.Label.ToLowerInvariant()+" gear",20);
             ImGui.SameLine();ImGui.SetCursorPosX(ImGui.GetWindowWidth()-40*S);if(WorkspaceControls.CloseButton("close-browser",26*S,"Close gear browser"))open=false;
             ImGui.Separator();
             WorkspacePanels.Footer("gear-browser",48,()=>WorkspaceControls.SplitInset("browser-panes",8,
-                new("filters",Math.Min(286,ImGui.GetContentRegionAvail().X/S*.22f),BrowserFilters,true,false,1.1f,4),new("results",1,BrowserResults,false,false,1,4),new("item-preview",Math.Min(390,ImGui.GetContentRegionAvail().X/S*.30f),BrowserPreview,true,false,1.15f,4)),()=>
+                new("filters",Math.Min(286,ImGui.GetContentRegionAvail().X/S*.22f),BrowserFilters,true,false,1,4),new("results",1,BrowserResults,false,false,1,4),new("item-preview",Math.Min(390,ImGui.GetContentRegionAvail().X/S*.30f),BrowserPreview,true,false,1,4)),()=>
             {
                 if(WorkspacePanels.TextAction("empty","Empty slot","clothing")){wardrobe.RemoveItem(browserSlot.Key);CloseGearBrowser();return;}
                 ImGui.SameLine();ImGui.BeginDisabled(wardrobe.InvisibleItem(browserSlot.Key)==0);
@@ -73,7 +73,8 @@ internal sealed partial class WardrobeLayout
     }
     private void BrowserFilters()
     {
-        WorkspacePanels.Heading("Filters",17);ImGui.SameLine();ImGui.SetCursorPosX(ImGui.GetWindowWidth()-65*S);
+        UiFontHeights["BrowserFilters"]=ImGui.GetTextLineHeight();
+        WorkspacePanels.Heading("Filters",16);ImGui.SameLine();ImGui.SetCursorPosX(ImGui.GetWindowWidth()-65*S);
         if(WorkspacePanels.TextAction("clear","Clear")){browserFilter=new(Availability:browserFilter.Availability);browserDirty=true;}ImGui.Separator();
         if(WorkspacePanels.FilterHeading("availability-heading","Availability")){
             string mode=WorkspacePanels.Segments("availability",browserFilter.Availability,["Owned","All","Missing"]);
@@ -157,6 +158,7 @@ internal sealed partial class WardrobeLayout
     }
     private void BrowserPreview()
     {
+        UiFontHeights["BrowserPreview"]=ImGui.GetTextLineHeight();
         if(browserItem is not {} item)return;
         if(Environment.TickCount64>=browserOptionsAt)
         {
@@ -170,7 +172,7 @@ internal sealed partial class WardrobeLayout
         WorkspacePanels.CameraToolbar("browser-camera",wardrobe.AdjustCamera,wardrobe.ResetCamera);
         ImGui.Spacing();
         WorkspacePanels.Heading(item.Name,19);ImGui.TextDisabled(item.SourceDetail);ImGui.Spacing();
-        ImGui.SetWindowFontScale(1.125f);
+        ImGui.SetWindowFontScale(1);
         WorkspacePanels.Panel("gear-config","Gear configuration",()=>{
         foreach(var setting in browserSettings)
         {
