@@ -197,10 +197,12 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         if(wrapToolbar){ImGui.SetCursorPosY(toolbarY+34*S);ImGui.SetCursorPosX(12*S);}
         else{
             ImGui.SameLine(0,(compact?8:12)*S);var p=ImGui.GetCursorScreenPos();ImGui.GetWindowDrawList().AddLine(p+new Vector2(0,5*S),p+new Vector2(0,25*S),0x80756a5c);
-            ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX()+(compact?8:12)*S,right-(compact?112:136)*S));
+            ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX()+(compact?8:12)*S,right-(compact?68:76)*S));
         }
-        ImGui.BeginGroup();var start=ImGui.GetCursorScreenPos();ImGui.AlignTextToFramePadding();ImGui.TextUnformatted("Draw");ImGui.SameLine();bool current=wardrobe.DisplayOption("Draw")==true;bool next=Controls.Switch("preview-draw",current);if(next!=current)wardrobe.ToggleDisplay("Draw");ImGui.EndGroup();
-        ImGui.GetWindowDrawList().AddRect(start-new Vector2(7,4)*S,ImGui.GetItemRectMax()+new Vector2(7,4)*S,0x80756a5c,12*S);
+        var drawAction=PreviewActions[4];
+        if(WorkspaceControls.RoundAction(drawAction.Label,false,(dl,c,side,color)=>
+            {foreach(var path in drawAction.Paths)for(int i=1;i<path.Length;i++)dl.AddLine(c+side*path[i-1],c+side*path[i],color,1.5f*S);},
+            null,"Sheathe / draw weapon in this preview",compact?26:30))wardrobe.ToggleDisplay("Draw");
         ImGui.SameLine();ImGui.SetCursorPosX(right-30*S);if(WorkspacePanels.IconButton("reset-camera","rotate-left",new Vector2(30*S),"Reset camera; leave weapon state unchanged"))wardrobe.ResetCamera();
     }
 
