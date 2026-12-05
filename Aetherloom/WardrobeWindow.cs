@@ -169,7 +169,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         favourites.Clear();
         if(saved["FavouriteDesigns"] is JArray stars)
             foreach(var star in stars)if(Guid.TryParse(star.ToString(),out var id))favourites.Add(id);
-        referenceIds=null;assignedJobTerms=null;ruleNotes.Clear();weaponJobTerms.Clear();wearableGear.Clear();
+        InvalidateDesignItemIds();assignedJobTerms=null;ruleNotes.Clear();weaponJobTerms.Clear();wearableGear.Clear();
         if(!library.ContainsKey(Selected))
             Select(Designs.OrderBy(d=>d.Name).Select(d=>d.Id).FirstOrDefault());
         else if(!JToken.DeepEquals(Plans[Selected.ToString()],design))
@@ -212,7 +212,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     }
     private void Write()
     {
-        ruleNotes.Clear();referenceIds=null;
+        ruleNotes.Clear();InvalidateDesignItemIds();
         try{Persist(Document());Message="";}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Message="Could not save the wardrobe edit to disk: "+ex.Message;}
     }
