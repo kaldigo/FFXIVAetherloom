@@ -178,7 +178,9 @@ internal sealed partial class WardrobeLayout
         var tags=wardrobe.Tags.Where(WardrobeLibrary.VisibleTag).Select(WardrobeMetadata.Decode).ToArray();
         var jobs=wardrobe.Slots(false).Where(slot=>slot.Key.StartsWith("MainHand") && slot.Item.Id!=0)
             .SelectMany(slot=>slot.Item.Jobs.Split(['/',',','|'],StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries))
-            .Select(job=>WardrobeMetadata.JobAliases.GetValueOrDefault(job,job)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            .Select(job=>WardrobeMetadata.JobAliases.GetValueOrDefault(job,job))
+            .Where(job=>WardrobeMetadata.JobAliases.Values.Contains(job,StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         for(int i=0;i<jobs.Length;i++){
             if(i>0 && ImGui.GetContentRegionAvail().X<90*S){WorkspacePanels.Badge("+"+(jobs.Length-i),accent:true);if(ImGui.IsItemHovered())ImGui.SetTooltip(string.Join(" / ",jobs.Skip(i)));ImGui.SameLine(0,12*S);break;}
             WorkspacePanels.Badge(jobs[i],accent:true,icon:wardrobe.JobIcon(jobs[i]));ImGui.SameLine(0,12*S);

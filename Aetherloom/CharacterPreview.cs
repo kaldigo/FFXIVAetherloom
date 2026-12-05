@@ -24,8 +24,8 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private const int ActorIndex = 440 + (int)Slot;
     internal Func<int,JObject,string>? ConfigureResources;
     internal Action? ReleaseResources;
-    private bool resourcesReady;
     private long resourcesRetry;
+    private string? resourceError;
     private readonly IFramework framework;
     private readonly IGameGui gameGui;
     private readonly ICondition conditions;
@@ -190,10 +190,16 @@ internal sealed unsafe class CharacterPreview : IDisposable
             }
         }
 
-        if(!resourcesReady && view->GetCharacter()!=null && now>=resourcesRetry && desired!=null && ConfigureResources is {} configure)
+        if(view->GetCharacter()!=null && now>=resourcesRetry && desired!=null && ConfigureResources is {} configure)
         {
-            string error=configure(ActorIndex,desired);resourcesReady=error.Length==0;resourcesRetry=now+1500;
-            if(error.Length>0)log.Debug("Preview refit configuration: "+error);
+            int actualActor=view->GetCharacter()->ObjectIndex;
+            string error=actualActor!=ActorIndex?$"Unexpected preview actor index {actualActor}; expected {ActorIndex}.":configure(actualActor,desired);
+            if(error!=resourceError)
+            {
+                log.Debug("Preview collection setup for actor {Actor}: {Result}",actualActor,error.Length==0?"configured":error);
+                resourceError=error;
+            }
+            resourcesRetry=now+1500;
         }
         var native = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
         if (native != null) view->Render(native->FrameCounter);
@@ -304,7 +310,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
         view=memory->Ctor();
         loadedModel=model;view->ModelData=model;
         view->Initialize(null,Slot,0);
-        resourcesReady=ConfigureResources==null;resourcesRetry=0;
+        resourcesRetry=0;resourceError=null;
         player=actor;lastImageOrStart=Environment.TickCount64;lastProgress=null;firstFrame=true;
         return true;
     }

@@ -583,9 +583,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         if(Look[key]?.Value<byte?>("Value") is {} value)return value;
         if(objects.LocalPlayer is not {} actor)return 0;
         var c=EditorAppearance((Character*)actor.Address);
-        return key switch{"Hairstyle"=>c.Hairstyle,"HairColor"=>c.HairColor,"HighlightsColor"=>c.HighlightsColor,
-            "FacePaint"=>c.FacePaint,"FacePaintColor"=>c.FacePaintColor,"Highlights"=>(byte)(c.Highlights?128:0),
-            "FacePaintReversed"=>(byte)(c.FacePaintReversed?128:0),_=>0};
+        var field=WardrobeBase.Appearance.FirstOrDefault(f=>f.Key==key);
+        return field.Key==null?(byte)0:(byte)(c.Data[field.Index]&field.Mask);
     }
     public void SetStyle(string key,byte value)
     {
@@ -594,7 +593,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         else Look[key]=field;
         if(key is "Race" or "Clan" or "Gender")
         {
-            byte clan=(byte)(Look["Clan"]?.Value<byte>("Value")??1),gender=(byte)(Look["Gender"]?.Value<byte>("Value")??0);
+            byte clan=Style("Clan"),gender=Style("Gender");
             if(key=="Race")
             {
                 clan=(byte)((Math.Clamp((int)value,1,8)-1)*2+(Math.Max(1,(int)clan)-1)%2+1);

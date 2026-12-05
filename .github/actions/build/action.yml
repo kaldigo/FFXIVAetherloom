@@ -11,7 +11,7 @@ runs:
       uses: actions/checkout@v4
       with:
         repository: kaldigo/FFXIV-AetherglassUI
-        ref: 11ccf919533c0bf98e8ef1404ab42b1b8d09e7fc
+        ref: d61fe1490823b4abc535066165257e7f7a8e9256
         path: vendor/AetherglassUI
         persist-credentials: false
     - uses: actions/setup-dotnet@v4

@@ -8,6 +8,9 @@ internal sealed partial class WardrobeLayout
 {
     internal Vector2 BasePickerPoint {get;private set;}
     internal Vector2 FormChoicePoint {get;private set;}
+    internal bool RevealCharacterFeatures {get;set;}
+    internal Dictionary<string,Vector2> CharacterFeaturePoints {get;}=[];
+    internal Dictionary<string,Vector2> CharacterDotEnds {get;}=[];
     private void DrawAppearanceBase()
     {
         WorkspacePanels.Section("appearance-base","",()=>{
@@ -25,35 +28,57 @@ internal sealed partial class WardrobeLayout
     {
         WorkspacePanels.Section("character-fields","Character appearance",()=>
         {
-            foreach(var field in wardrobe.CharacterFields)
+            var fields=wardrobe.CharacterFields.ToArray();
+            bool featuresDrawn=false;
+            foreach(var field in fields)
             {
-                if(field.Key=="LipColor" && wardrobe.FurPattern){StyleRow(field.Key,"Fur pattern");continue;}
-                if(field.Key.Contains("Color",StringComparison.Ordinal)){AppearanceColor(field.Key,field.Name);continue;}
-                if(field.Key is "Hairstyle" or "FacePaint" or "Face" or "TailShape"){StyleRow(field.Key,field.Name);continue;}
+                if(field.Control==CharacterControl.Feature)
+                {
+                    if(featuresDrawn)continue;
+                    featuresDrawn=true;
+                    if(RevealCharacterFeatures){ImGui.SetScrollHereY(0);RevealCharacterFeatures=false;}
+                    WorkspacePanels.Row("features","Facial features & tattoos",()=>
+                    {
+                        var features=fields.Where(f=>f.Control==CharacterControl.Feature).ToArray();
+                        int columns=Math.Clamp((int)((ImGui.GetContentRegionAvail().X+6*S)/(44*S)),1,4);
+                        for(int i=0;i<features.Length;i++)
+                        {
+                            if(i%columns!=0)ImGui.SameLine(0,6*S);
+                            var feature=features[i];
+                            if(WorkspaceControls.Thumbnail(feature.Key,wardrobe.Icon(feature.Icon),feature.Name,feature.Value!=0,38))
+                                wardrobe.SetStyle(feature.Key,feature.Value==0?feature.Mask:(byte)0);
+                            CharacterFeaturePoints[feature.Key]=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())/2;
+                        }
+                    },height:88);
+                    continue;
+                }
+                if(field.Control==CharacterControl.Color){AppearanceColor(field.Key,field.Name);continue;}
+                if(field.Control==CharacterControl.Icons){StyleRow(field.Key,field.Name);continue;}
                 WorkspacePanels.Row(field.Key,field.Name,()=>
                 {
                     int value=field.Value;
-                    if(field.Key is "Race" or "Gender" or "Clan")
+                    if(field.Control==CharacterControl.Choice)
                     {
                         var labels=field.Key=="Race"?new[]{"Hyur","Elezen","Lalafell","Miqo'te","Roegadyn","Au Ra","Hrothgar","Viera"}:field.Key=="Gender"?new[]{"Male","Female"}:new[]{"Midlander","Highlander","Wildwood","Duskwight","Plainsfolk","Dunesfolk","Seeker of the Sun","Keeper of the Moon","Sea Wolf","Hellsguard","Raen","Xaela","Helions","The Lost","Rava","Veena"};
-                        var choices=labels.Select((label,i)=>new ChoiceOption((i+(field.Key is "Clan" or "Race"?1:0)).ToString(),label)).ToArray();
+                        var choices=labels.Select((label,i)=>new ChoiceOption((i+(field.Key is "Clan" or "Race"?1:0)).ToString(),label))
+                            .Where(c=>field.Key!="Clan" || (int.Parse(c.Id)+1)/2==wardrobe.AppearanceRace).ToArray();
                         var next=ChoiceControls.Select("##value",value.ToString(),choices);
                         if(int.TryParse(next,out var selected)&&selected!=value)wardrobe.SetStyle(field.Key,(byte)selected);
                     }
-                    else if(field.Key is "Height" or "BustSize" or "MuscleMass")
-                    {if(ImGui.SliderInt("##value",ref value,0,100))wardrobe.SetStyle(field.Key,(byte)value);}
-                    else if(field.Key is "Highlights" or "SmallIris" or "Lipstick" or "FacePaintReversed" or "LegacyTattoo" || field.Key.StartsWith("FacialFeature",StringComparison.Ordinal))
+                    else if(field.Control==CharacterControl.Percentage)
+                    {if(ImGui.SliderInt("##value",ref value,0,field.Maximum))wardrobe.SetStyle(field.Key,(byte)value);}
+                    else if(field.Control==CharacterControl.Checkmark)
                     {
-                        bool next=Controls.Switch("##value",value!=0);
-                        if(next!=(value!=0))
-                        {byte mask=field.Key.StartsWith("FacialFeature",StringComparison.Ordinal)?(byte)(1<<(int.Parse(field.Key[^1..])-1)):(byte)128;wardrobe.SetStyle(field.Key,next?mask:(byte)0);}
+                        bool enabled=value!=0;
+                        if(WorkspacePanels.Checkbox("##value",ref enabled))wardrobe.SetStyle(field.Key,enabled?field.Mask:(byte)0);
                     }
                     else
                     {
                         var choices=wardrobe.Styles(field.Key).ToArray();
                         if(choices.Length==0){ImGui.TextDisabled("Unavailable for this appearance");return;}
-                        var next=ChoiceControls.Select("##value",value.ToString(),choices.Select(c=>new ChoiceOption(c.Id.ToString(),c.Name)).ToArray());
-                        if(byte.TryParse(next,out var selected)&&selected!=value)wardrobe.SetStyle(field.Key,selected);
+                        int index=Array.FindIndex(choices,c=>c.Id==value);
+                        if(WorkspaceControls.DotSelector("##value",ref index,choices.Length))wardrobe.SetStyle(field.Key,choices[index].Id);
+                        CharacterDotEnds[field.Key]=ImGui.GetItemRectMax()-new Vector2(10,14)*S;
                     }
                 });
             }

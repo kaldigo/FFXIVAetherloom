@@ -73,9 +73,6 @@ internal sealed partial class WardrobeWindow
         foreach(var (key,index,mask) in WardrobeBase.Appearance)result[key]=new JObject{["Value"]=c.Data[index]&mask,["Apply"]=true};
         return result;
     }
-    public IEnumerable<(string Key,string Name,byte Value)> CharacterFields=>WardrobeBase.Appearance
-        .Where(f=>f.Key!="BodyType" )
-        .Select(f=>(f.Key,System.Text.RegularExpressions.Regex.Replace(f.Key,"([a-z])([A-Z])","$1 $2"),Style(f.Key)));
     public string AetherformStatus=>form?.Status??"Aetherform integration is unavailable.";
     private JObject FormState=>design["Aetherform"] as JObject??new();
     private void RefreshForm()

@@ -10,6 +10,8 @@ internal record WardrobeDye(byte Id,string Name,uint Color,int Family)
     public static int FamilyFromShade(int shade)=>Math.Clamp(shade-3,0,7);
 }
 internal record WardrobeStyle(byte Id,string Name,uint Icon);
+internal enum CharacterControl { Choice, Dots, Icons, Color, Percentage, Checkmark, Feature }
+internal record WardrobeCharacterField(string Key,string Name,byte Value,CharacterControl Control=CharacterControl.Choice,byte Mask=255,uint Icon=0,int Maximum=100);
 internal record WardrobeSlot(string Key,string Label,WardrobeItem Item,byte First,byte Second,bool Apply);
 internal interface IWardrobe
 {
@@ -19,7 +21,7 @@ internal interface IWardrobe
     string AppearanceContext=>"Actual game appearance";
     string AppearanceSummary=>"";
     int AppearanceRace=>0;
-    IEnumerable<(string Key,string Name,byte Value)> CharacterFields=>[];
+    IEnumerable<WardrobeCharacterField> CharacterFields=>[];
     string GearConfigurationStatus=>AetherformStatus;
     string AetherformStatus=>"Aetherform integration is unavailable.";
     IEnumerable<WardrobeSetting> AppearanceSettings(bool shape)=>[];

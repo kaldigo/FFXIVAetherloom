@@ -13,7 +13,7 @@ internal sealed class WardrobeFormClient(IDalamudPluginInterface plugin)
         try
         {
             var endpoint=plugin.GetIpcSubscriber<string,uint,string>("Aetherform.GetWardrobeOptions.V1");
-            if(!endpoint.HasFunction)return new();
+            if(!endpoint.HasFunction){Status="Update Aetherform testing to enable its wardrobe API.";return new();}
             var result=JObject.Parse(endpoint.InvokeFunc(state.ToString(Newtonsoft.Json.Formatting.None),item));
             Status=result.Value<string>("Status")??"";return result;
         }
@@ -25,7 +25,7 @@ internal sealed class WardrobeFormClient(IDalamudPluginInterface plugin)
         try
         {
             var endpoint=plugin.GetIpcSubscriber<string,int,string,string,string>("Aetherform.ApplyWardrobeContext.V1");
-            if(!endpoint.HasFunction){if(state.Count==0 && gear.Count==0)return true;error="Update Aetherform testing to use these appearance or gear settings.";return false;}
+            if(!endpoint.HasFunction){if(context=="Aetherloom.Live" && state.Count==0 && gear.Count==0)return true;error=Status="Update Aetherform testing to enable its wardrobe API.";return false;}
             error=endpoint.InvokeFunc(context,actor,state.ToString(Newtonsoft.Json.Formatting.None),gear.ToString(Newtonsoft.Json.Formatting.None));
             return error.Length==0;
         }
