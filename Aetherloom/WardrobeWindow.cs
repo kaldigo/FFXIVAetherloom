@@ -674,12 +674,20 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
                     projection["Aetherform"]=EffectiveForm(design);
                     projection["ResourceRevision"]=formOptions.Value<string>("Revision");
                     if(HasCharacter && CharacterSettings["AppliedFields"] is JObject ledger)projection["PreviousBase"]=ledger.DeepClone();
-                    var gear=(JObject)projection["Equipment"]!;
-                    var key=PreviewHand;
-                    var main=Entry(key);
-                    gear["MainHand"]=main.DeepClone();
-                    gear.Remove("OffHand");
-                    if(PairedOff(design,key,main) is {} off)gear["OffHand"]=off;
+                    if(AppearanceMode)
+                    {
+                        projection["Equipment"]=new JObject();
+                        projection.Remove("GearSettings");
+                    }
+                    else
+                    {
+                        var gear=(JObject)projection["Equipment"]!;
+                        var key=PreviewHand;
+                        var main=Entry(key);
+                        gear["MainHand"]=main.DeepClone();
+                        gear.Remove("OffHand");
+                        if(PairedOff(design,key,main) is {} off)gear["OffHand"]=off;
+                    }
                 }
                 else projectionError=error;
             }

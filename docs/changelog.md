@@ -1,3 +1,5 @@
+Apply appearance presets through customization-only Glamourer IPC, preserving current gear, dyes, crests, display flags, active outfit and its tracking. Avoid immediately reapplying an unchanged outfit assignment after a fallback appearance change. Clear gear and gear options from appearance-mode preview projections, and remove the preview fallback tooltip near the cursor while retaining debug diagnostics.
+
 Use a plain Draw/Sheathe Weapon preview action button without a persistent selected-state indicator.
 
 Hide Seam Connectors and Yet Another Skeleton from appearance controls in both wardrobe modes. Keep stored/provider settings intact. Retain the design's crest visibility independently of native CharaView fields that are reset during loading, so preview FC emblems use the selected setting. Pair with Aetherform testing 0.4.0.65 for the preview body/Aetherstripe material priority fix and integration fallback handling.

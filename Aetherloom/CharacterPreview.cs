@@ -56,7 +56,6 @@ internal sealed unsafe class CharacterPreview : IDisposable
     {
         public void Dispose(){}
     }
-    private string notes = "";
     private CharaView* view;
     private OffscreenRenderingManager* backgroundOwner;
     private Texture* previousBackground;
@@ -132,7 +131,6 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 pendingColors=(Sample(tl),Sample(new(br.X,tl.Y)),Sample(new(tl.X,br.Y)),Sample(br));
             }
         });
-        if(notes.Length>0 && ImGui.IsItemHovered())ImGui.SetTooltip(notes);
     }
 
     private void Update(IFramework _)
@@ -173,14 +171,14 @@ internal sealed unsafe class CharacterPreview : IDisposable
             if(view==null || changed || !SameModel(ref current,ref baseline) || actualCrests!=baselineCrests || copying!=null)
             {
                 var model=current;
-                notes="";
                 if(desired!=null)
                 {
                     if(desired["Equipment"] is not JObject gear || desired["Customize"] is not JObject look || look.Value<uint>("ModelId")!=0)
                     { Stop("Select a player-character design to preview.");return; }
                     var previous=desired["PreviousBase"] as JObject;
                     look=WardrobeBase.WithLipColor(look,desired["LipColorOverride"] as JObject,model.CustomizeData.Race,previous);
-                    notes=PreviewOutfit.Apply(ref model,gear,look,data,previous);
+                    var note=PreviewOutfit.Apply(ref model,gear,look,data,previous);
+                    if(note.Length>0)log.Debug("Preview omissions: {Notes}",note);
                 }
                 byte crests=actualCrests;
                 if(desired?["Equipment"] is JObject crestGear)

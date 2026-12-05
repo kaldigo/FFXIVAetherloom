@@ -22,6 +22,7 @@ internal sealed partial class WardrobeWindow
         set {if(value==AssignmentMode)return;saved["AssignmentMode"]=value;ModeRevision++;Write();}
     }
     internal int ModeRevision {get;private set;}
+    internal int AppearanceApplyRevision {get;private set;}
     public IEnumerable<(string Key,string Name)> RuleOptions(string type)=>locations.Options(type);
     public IEnumerable<(string Key,string Reason)> ReviewRules=>EditorCharacter["ReviewRules"] is JObject review
         ?review.Properties().Where(p=>Guid.TryParse(p.Value["Design"]?.ToString(),out var id) && id==Selected)

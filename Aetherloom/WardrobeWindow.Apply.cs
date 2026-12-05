@@ -18,14 +18,14 @@ internal sealed partial class WardrobeWindow
             var active=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"]) is {} activeId?Plans[activeId.ToString()] as JObject:null;
             bool assignedAppearance=WardrobeAppearance.AssignedAppearance(active,AppearanceCharacter,AssignmentMode,
                 locations.Current(client.TerritoryType,client.MapId),objects.LocalPlayer is {} actor?locations.JobChain(actor.ClassJob.RowId):[],IsAppearance);
-            AppearanceCharacter["SelectedAppearance"]=Selected.ToString();if(assignedAppearance)AssignmentMode=false;ModeRevision++;projection=null;Write();
-            var outfit=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"])??Guid.Empty;
-            if(!ApplyDesignToCharacter(outfit,out var error,true))Message=error;
+            AppearanceCharacter["SelectedAppearance"]=Selected.ToString();if(assignedAppearance)AssignmentMode=false;projection=null;Write();
+            if(!ApplyDesignToCharacter(Selected,out var error,true,appearanceOnly:true))Message=error;
+            else AppearanceApplyRevision++;
         }
         else _=ApplyById(Selected);
     }
 
-    internal bool ApplyDesignToCharacter(Guid id,out string result,bool manual=false,bool equipmentOnly=false)
+    internal bool ApplyDesignToCharacter(Guid id,out string result,bool manual=false,bool equipmentOnly=false,bool appearanceOnly=false)
     {
         result="Your character is unavailable.";
         if(objects.LocalPlayer is not {} player || !HasCharacter)return false;
@@ -57,6 +57,7 @@ internal sealed partial class WardrobeWindow
             var composed=EditablePlan(plan);
             var (key,main)=WardrobeWeapons.Hands(composed).FirstOrDefault(h=>Jobs(Resolve(h.Slot.Value<ulong>("ItemId")).Jobs).Contains(job));
             if(main==null)(key,main)=WardrobeWeapons.Hands(composed).FirstOrDefault(h=>h.Slot.Value<bool>("Revert"));
+            if(appearanceOnly){composed["Equipment"]=new JObject();main=null;}
             var gear=(JObject)composed["Equipment"]!;
             gear.Remove("OffHand");
             if(main?.Value<bool>("Revert")==true)gear["OffHand"]=new JObject{["Revert"]=true};
@@ -71,17 +72,25 @@ internal sealed partial class WardrobeWindow
             }
             var fields=equipmentOnly?Array.Empty<string>():WardrobeBase.Appearance.Select(f=>f.Key).ToArray();
             var skipped=new List<string>();
-            var payload=WardrobeApplication.BuildPlan(currentGear,currentLook,composed,Gear.Concat(Accessories),
+            var payload=WardrobeApplication.BuildPlan(currentGear,currentLook,composed,appearanceOnly?Array.Empty<string>():Gear.Concat(Accessories),
                 fields,main,CanApplyItem,skipped,out bool applyLook,emptySlots);
-            if(!WardrobeApplication.PlanRestoration(previous,payload,currentGear,currentLook,manual,i=>equipped[i],fields,out var next,out var restoreLook,baseLook,emptySlots,skipped.ToHashSet(StringComparer.Ordinal)))
+            if(!WardrobeApplication.PlanRestoration(previous,payload,currentGear,currentLook,manual,i=>equipped[i],fields,out var next,out var restoreLook,baseLook,emptySlots,skipped.ToHashSet(StringComparer.Ordinal),preserveEquipment:appearanceOnly))
             {result="Waiting for equipped gear.";return false;}
             applyLook|=restoreLook;
             // Include Customization: Glamourer's RemoveCustomize also clears equipment display flags.
             // BuildPlan clears Apply on every appearance field the design does not explicitly change.
             var previousForm=appliedFormPlan;
-            if(!equipmentOnly && !ApplyFormPlan(plan,out result))return false;
+            var formPlan=plan;
+            if(appearanceOnly)
+            {
+                formPlan=(JObject)plan.DeepClone();
+                // Retain the active outfit's refit configuration without applying its gear.
+                var activeOutfit=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"]) is {} activeId?Plans[activeId.ToString()] as JObject:null;
+                formPlan["GearSettings"]=activeOutfit?["GearSettings"]?.DeepClone()??new JObject();
+            }
+            if(!equipmentOnly && !ApplyFormPlan(formPlan,out result))return false;
             var response=plugin.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
-                .InvokeFunc(payload,player.ObjectIndex,0,7UL);
+                .InvokeFunc(payload,player.ObjectIndex,0,appearanceOnly?5UL:7UL);
             if(response!=0)
             {
                 if(!equipmentOnly && previousForm!=null)ApplyFormPlan(previousForm,out _);
@@ -100,7 +109,7 @@ internal sealed partial class WardrobeWindow
             }
             bool changed=!JToken.DeepEquals(previous,next);
             if(changed){CharacterSettings["AppliedFields"]=next;projection=null;}
-            if(!equipmentOnly)
+            if(!equipmentOnly && !appearanceOnly)
             {
                 var active=id==Guid.Empty?null:id.ToString();
                 if(CharacterSettings.Value<string>("ActiveDesign")!=active)
