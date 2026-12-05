@@ -495,13 +495,3 @@ Demand(WardrobeStore.ItemIds((JObject)separateTrees["Plans"]!,["Body"],_=>true).
 Console.WriteLine("Independent folder migration, rename, move, delete and preservation checks passed.");
 
 Demand(!WardrobeAppearance.VisibleSetting("body:Seam Connectors") && !WardrobeAppearance.VisibleSetting("body:Yet Another Skeleton") && !WardrobeAppearance.VisibleSetting("flag:Yet Another Skeleton:Animation/General Usage") && WardrobeAppearance.VisibleSetting("body:Skin Materials") && WardrobeAppearance.VisibleSetting("bodyhair"),"Appearance controls exclude infrastructure choices without hiding body detail options");
-
-var lookOnlyBefore=JObject.Parse("""{"Body":7,"MainHand":3,"Hat":{"Before":true,"Applied":false},"Hairstyle":{"Before":2,"Applied":9,"Base":true}}""");
-var lookOnlyCurrent=JObject.Parse("""{"Hairstyle":{"Value":9}}""");
-var lookOnlyPayload=WardrobeApplication.BuildPlan(new(),lookOnlyCurrent,JObject.Parse("""{"Equipment":{},"Customize":{"Hairstyle":{"Value":4,"Apply":true}}}"""),[],["Hairstyle"],null,_=>throw new Exception("Appearance should not check gear ownership"),[],out _);
-Demand(WardrobeApplication.PlanRestoration(lookOnlyBefore,lookOnlyPayload,new(),lookOnlyCurrent,true,_=>throw new Exception("Appearance should not restore equipped gear"),["Hairstyle"],out var lookOnlyNext,out _,emptySlots:new HashSet<string>{"Body"},preserveEquipment:true),"Appearance-only restoration succeeds without gear access");
-Demand(((JObject)lookOnlyPayload["Equipment"]!).Count==0 && lookOnlyNext.Value<int>("Body")==7 && lookOnlyNext.Value<int>("MainHand")==3 && JToken.DeepEquals(lookOnlyBefore["Hat"],lookOnlyNext["Hat"]),"Appearance-only apply preserves gear, dyes, crests and display tracking");
-Demand(lookOnlyPayload["Customize"]!["Hairstyle"]!.Value<int>("Value")==4,"Appearance-only apply still changes requested customization");
-var sameGearBefore=new WardrobeAssignment(1,21,100,Guid.NewGuid(),Guid.NewGuid());
-Demand(sameGearBefore.SameEquipmentContext(sameGearBefore with{Appearance=Guid.NewGuid()}) && !sameGearBefore.SameEquipmentContext(sameGearBefore with{Job=22}) && !sameGearBefore.SameEquipmentContext(sameGearBefore with{Design=Guid.NewGuid()}),"Acknowledging a manual appearance does not suppress actual outfit assignment changes");
-Console.WriteLine("Appearance-only application and outfit-assignment isolation checks passed.");

@@ -253,8 +253,8 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 if(character->GetCharacterBase()->GetModelType()==CharacterBase.ModelType.Human)
                 {
                     var rendered=(Human*)character->GetCharacterBase();
-                    log.Information("Preview model: race {Race}/{ExpectedRace}, body {Body}/{ExpectedBody}, crest flags {Flags} (design DrawData flags {ExpectedFlags}), crest texture available {Texture}.",
-                        rendered->Customize.Race,loadedModel.CustomizeData.Race,rendered->EquipmentModels[1].Id,loadedModel.EquipmentModelIds[1].Id,
+                    log.Information("Preview model: race {Race}/{ExpectedRace}, hair {Hair}/{ExpectedHair}, body {Body}/{ExpectedBody}, crest flags {Flags} (design DrawData flags {ExpectedFlags}), crest texture available {Texture}.",
+                        rendered->Customize.Race,loadedModel.CustomizeData.Race,rendered->Customize.Data[6],loadedModel.CustomizeData.Data[6],rendered->EquipmentModels[1].Id,loadedModel.EquipmentModelIds[1].Id,
                         rendered->SlotFreeCompanyCrestBitfield,loadedCrests,rendered->FreeCompanyCrest!=null);
                 }
             }

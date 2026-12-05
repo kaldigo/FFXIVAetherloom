@@ -530,15 +530,10 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         var cache=(c.Tribe,c.Sex,c.Face,key);
         if(styles.TryGetValue(cache,out var found))return found;
         var entries=new List<WardrobeStyle>(); if(key=="FacePaint")entries.Add(new(0,"None",0));
-        if(data.GetExcelSheet<HairMakeType>().TryGetRow((uint)((c.Tribe-1)*2+c.Sex),out var row))
-        foreach(var menu in row.CharaMakeStruct)
-        {
-            if(menu.Customize!=(key=="Hairstyle"?6:24))continue;
-            foreach(var id in menu.SubMenuParam.Take(menu.SubMenuNum))
-                if(id!=uint.MaxValue && data.GetExcelSheet<CharaMakeCustomize>().TryGetRow(id,out var option) && option.FeatureID!=0
-                    && (key!="Hairstyle"||c.Race!=7||option.Unknown0==0||option.Unknown0==(c.Face<=4?c.Face+4:c.Face)))
-                    entries.Add(new(option.FeatureID,$"{(key=="Hairstyle"?"Hairstyle":"Pattern")} {option.FeatureID}",option.Icon));
-        }
+        foreach(var option in WardrobeStyleCatalog.Read(data.GetExcelSheet<Lumina.Excel.RawRow>(Dalamud.Game.ClientLanguage.English,"HairMakeType"),
+            data.GetExcelSheet<CharaMakeCustomize>(),c.Tribe,c.Sex,key=="FacePaint"))
+            if(option.Id!=0 && (key!="Hairstyle" || WardrobeStyleCatalog.Fits(option,c.Race,c.Face)))
+                entries.Add(new(option.Id,$"{(key=="Hairstyle"?"Hairstyle":"Pattern")} {option.Id}",option.Icon));
         return styles[cache]=entries.DistinctBy(x=>x.Id).ToArray();
     }
     private static string[] Fields(string group)=>group=="Hair" ? ["Hairstyle","HairColor","Highlights","HighlightsColor"] : ["FacePaint","FacePaintColor","FacePaintReversed"];
@@ -609,11 +604,11 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
                 if(choices.Length>0 && !choices.Any(c=>c.Id==(Look[other]?.Value<byte>("Value")??0)))
                     Look[other]=new JObject{["Value"]=choices[0].Id,["Apply"]=true};
             }
-            if(data.GetExcelSheet<HairMakeType>().TryGetRow((uint)((clan-1)*2+gender),out var hairRow))
-            foreach(var menu in hairRow.CharaMakeStruct.Where(m=>m.Customize is 6 or 24))
+            foreach(string styleKey in new[]{"Hairstyle","FacePaint"})
             {
-                string styleKey=menu.Customize==6?"Hairstyle":"FacePaint";
-                var options=menu.SubMenuParam.Take(menu.SubMenuNum).Where(i=>i!=uint.MaxValue).Select(i=>data.GetExcelSheet<CharaMakeCustomize>().GetRowOrDefault(i)?.FeatureID??0).Where(i=>i!=0).ToArray();
+                var options=WardrobeStyleCatalog.Read(data.GetExcelSheet<Lumina.Excel.RawRow>(Dalamud.Game.ClientLanguage.English,"HairMakeType"),
+                    data.GetExcelSheet<CharaMakeCustomize>(),clan,gender,styleKey=="FacePaint")
+                    .Where(o=>styleKey!="Hairstyle" || WardrobeStyleCatalog.Fits(o,(byte)((clan+1)/2),Style("Face"))).Select(o=>o.Id).Where(id=>id!=0).ToArray();
                 byte current=Look[styleKey]?.Value<byte>("Value")??0;
                 if(options.Length>0 && !options.Contains(current) && !(styleKey=="FacePaint"&&current==0))Look[styleKey]=new JObject{["Value"]=options[0],["Apply"]=true};
             }

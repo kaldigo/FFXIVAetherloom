@@ -1,5 +1,6 @@
 using Lumina;
 using Lumina.Excel;
+using Lumina.Excel.Sheets;
 using Aetherloom;
 using var game=new GameData(args.Single());
 var window=new WardrobeWindow(new TestData(game));
@@ -20,6 +21,12 @@ foreach(var invalid in new (byte Clan,byte Gender)[]{(0,0),(17,0),(1,2)})
  window.Values["Clan"]=invalid.Clan;window.Values["Gender"]=invalid.Gender;
  if(window.CharacterFields.Any()||window.GetStyles(invalid.Clan,invalid.Gender,"Face").Length>0)throw new Exception("Invalid appearance produced options");
 }
+var hairSheet=game.Excel.GetSheet<RawRow>(name:"HairMakeType");var features=game.Excel.GetSheet<CharaMakeCustomize>();
+var full=WardrobeStyleCatalog.Read(hairSheet,features,7,1,false);
+if(!full.Any(o=>o.Id==195))throw new Exception("Valid saved Miqo'te hairstyle 195 was rejected by the preview catalogue");
+for(byte tribe=1;tribe<=16;tribe++)for(byte sex=0;sex<2;sex++)foreach(bool paint in new[]{true,false})
+ if(WardrobeStyleCatalog.Read(hairSheet,features,tribe,sex,paint).Length==0)throw new Exception("A supported style catalogue was empty");
+Console.WriteLine($"Full hairstyle catalogue passed: female Miqo'te has {full.Length} choices including 195; all tribe/gender hair and paint catalogues parsed.");
 Console.WriteLine($"Actual game-data appearance checks passed: {variants} race/gender/face variants, {fields} fields, {missing} safely absent style menus.");
 namespace Aetherloom
 {

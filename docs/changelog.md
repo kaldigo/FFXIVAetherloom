@@ -1,4 +1,4 @@
-Apply appearance presets through customization-only Glamourer IPC, preserving current gear, dyes, crests, display flags, active outfit and its tracking. Avoid immediately reapplying an unchanged outfit assignment after a fallback appearance change. Clear gear and gear options from appearance-mode preview projections, and remove the preview fallback tooltip near the cursor while retaining debug diagnostics.
+Correct appearance-preview hairstyle validation: read the full HairMakeType catalogue, including valid hairstyles beyond the generated 100-entry array. Valid saved hairstyle 195 no longer falls back to the starting appearance. Use the same full catalogue for pickers and race-change normalization. Keep live Apply and assignment behavior unchanged, strip gear from appearance preview projections and remove the hover fallback note.
 
 Use a plain Draw/Sheathe Weapon preview action button without a persistent selected-state indicator.
 

@@ -43,13 +43,12 @@ internal static class WardrobeApplication
     // Equipped inventory indices include the unused waist slot at index 5.
     internal static readonly string[] EquippedSlots=["MainHand","OffHand","Head","Body","Hands","","Legs","Feet","Ears","Neck","Wrists","RFinger","LFinger"];
     internal static bool PlanRestoration(JObject previous,JObject payload,JObject currentGear,JObject currentLook,
-        bool manual,Func<int,JObject?> equippedAt,IEnumerable<string> appearanceFields,out JObject next,out bool restoreLook,JObject? baseLook=null,IReadOnlySet<string>? emptySlots=null,IReadOnlySet<string>? blockedSlots=null,bool preserveEquipment=false)
+        bool manual,Func<int,JObject?> equippedAt,IEnumerable<string> appearanceFields,out JObject next,out bool restoreLook,JObject? baseLook=null,IReadOnlySet<string>? emptySlots=null,IReadOnlySet<string>? blockedSlots=null)
     {
-        next=manual || preserveEquipment?(JObject)previous.DeepClone():new JObject();
-        if(preserveEquipment && !manual)foreach(var field in appearanceFields)next.Remove(field);
+        next=manual?(JObject)previous.DeepClone():new JObject();
         restoreLook=false;
         var gear=(JObject)payload["Equipment"]!;
-        for(int i=0;!preserveEquipment && i<EquippedSlots.Length;i++)
+        for(int i=0;i<EquippedSlots.Length;i++)
         {
             string slot=EquippedSlots[i];if(slot=="")continue;
             var piece=gear[slot] as JObject;
@@ -77,7 +76,7 @@ internal static class WardrobeApplication
             if(applied!=0)next[slot]=manual?old|applied:applied;
         }
         var look=(JObject)payload["Customize"]!;
-        foreach(string field in appearanceFields.Concat(preserveEquipment?Array.Empty<string>():["Hat","Visor","Weapon","VieraEars"]))
+        foreach(string field in appearanceFields.Concat(["Hat","Visor","Weapon","VieraEars"]))
         {
             var isLook=field is not ("Hat" or "Visor" or "Weapon" or "VieraEars");
             var section=isLook?look:gear;

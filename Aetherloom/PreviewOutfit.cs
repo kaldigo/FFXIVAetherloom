@@ -101,27 +101,7 @@ internal static class PreviewOutfit
 
     private static bool SupportsHairstyle(IDataManager data, byte tribe, byte sex, byte race, byte face, byte hairstyle)
     {
-        if (tribe == 0 || sex > 1) return false;
-        var rowId = (uint)((tribe - 1) * 2 + sex);
-        if (!data.GetExcelSheet<HairMakeType>().TryGetRow(rowId, out var options)) return false;
-        var features = data.GetExcelSheet<CharaMakeCustomize>();
-        foreach (var menu in options.CharaMakeStruct)
-        {
-            if (menu.Customize != 6) continue;
-            for (var i = 0; i < menu.SubMenuNum && i < menu.SubMenuParam.Count; i++)
-            {
-                var id = menu.SubMenuParam[i];
-                if (id == uint.MaxValue) continue;
-                if (!features.TryGetRow(id, out var feature))
-                {
-                    if (i == hairstyle) return true;
-                    continue;
-                }
-                if (feature.FeatureID != hairstyle) continue;
-                // Hrothgar hair can be face-specific; the sheet uses face IDs 5–8.
-                if (race != 7 || feature.Unknown0 == 0 || feature.Unknown0 == (face <= 4 ? face + 4 : face)) return true;
-            }
-        }
-        return false;
+        return WardrobeStyleCatalog.Read(data.GetExcelSheet<Lumina.Excel.RawRow>(Dalamud.Game.ClientLanguage.English,"HairMakeType"),
+            data.GetExcelSheet<CharaMakeCustomize>(),tribe,sex,false).Any(o=>o.Id==hairstyle && WardrobeStyleCatalog.Fits(o,race,face));
     }
 }

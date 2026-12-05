@@ -15,7 +15,7 @@ internal sealed class WardrobeAssignments : IDisposable
     private readonly IDalamudPluginInterface plugin;
     private WardrobeAssignment? observed, applied;
     private long nextCheck;
-    private int modeRevision,appearanceApplyRevision;
+    private int modeRevision;
     private nint finalizedActor;
     private string? lastError, lastContext;
 
@@ -45,8 +45,6 @@ internal sealed class WardrobeAssignments : IDisposable
         try
         {
             var actor=objects.LocalPlayer;
-            bool appearanceApplied=appearanceApplyRevision!=window.AppearanceApplyRevision;
-            appearanceApplyRevision=window.AppearanceApplyRevision;
             var finalized=Interlocked.Exchange(ref finalizedActor,0);
             if(modeRevision!=window.ModeRevision){observed=applied=null;modeRevision=window.ModeRevision;}
             if(actor==null || condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51])
@@ -59,11 +57,6 @@ internal sealed class WardrobeAssignments : IDisposable
             }
             if(!window.TryAssignment(actor.ClassJob.RowId,client.TerritoryType,client.MapId,out var target))
             {observed=applied=null;return;}
-            // A manual fallback appearance was already applied without gear. If
-            // the outfit assignment is unchanged, acknowledge only that appearance
-            // transition instead of immediately reapplying the outfit next tick.
-            if(appearanceApplied && applied is {} old && old.SameEquipmentContext(target))
-            {observed=applied=target;return;}
             var context=$"{window.AssignmentContext}; job {target.Job}; design {target.Design}";
             if(lastContext!=context){log.Information("Wardrobe assignment resolved: "+context);lastContext=context;}
             if(target!=observed || (finalized!=0 && finalized==actor?.Address))
