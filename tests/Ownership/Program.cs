@@ -417,3 +417,43 @@ Console.WriteLine("Worn outfit appearance isolation checks passed.");
 MigrationChecks.Run();
 if(args is ["--rehearse",var configRoot])MigrationChecks.Rehearse(configRoot);
 if(args is ["--stage-migration",var root,var staged])MigrationChecks.Rehearse(root,staged);
+
+// Appearance libraries resolve independently of outfit assignments and never restore a stale base.
+var manualAppearance=Guid.NewGuid();var regionAppearance=Guid.NewGuid();var innAppearance=Guid.NewGuid();var outfitBase=Guid.NewGuid();
+var appearanceIds=new HashSet<Guid>{manualAppearance,regionAppearance,innAppearance,outfitBase};
+var appearanceCharacter=new JObject{["SelectedAppearance"]=manualAppearance.ToString(),["Rules"]=new JObject{["region:22|job:21"]=regionAppearance.ToString(),["inn|any"]=innAppearance.ToString()}};
+var noBase=new JObject{["Equipment"]=new JObject(),["Customize"]=new JObject()};
+var withBase=(JObject)noBase.DeepClone();withBase["BaseDesign"]=outfitBase.ToString();
+Demand(WardrobeAppearance.Resolve(withBase,appearanceCharacter,true,["inn","region:22","any"],["job:21","role:0","any"],appearanceIds.Contains)==outfitBase,"Outfit base takes priority without overwriting the manual appearance");
+Demand(WardrobeAppearance.Resolve(noBase,appearanceCharacter,true,["inn","region:22","any"],["job:21","role:0","any"],appearanceIds.Contains)==innAppearance,"Specific location appearance wins over regional job appearance");
+Demand(WardrobeAppearance.Resolve(noBase,appearanceCharacter,true,["region:22","any"],["job:21","any"],appearanceIds.Contains)==regionAppearance,"Removing an outfit base recomputes the current appearance assignment");
+Demand(WardrobeAppearance.Resolve(noBase,appearanceCharacter,false,["inn","region:22"],["job:21","any"],appearanceIds.Contains)==manualAppearance,"Manual mode uses the persisted manual selection instead of assignments");
+var reopenedAppearance=JObject.Parse(appearanceCharacter.ToString());
+Demand(WardrobeAppearance.Resolve(noBase,reopenedAppearance,false,[],[],appearanceIds.Contains)==manualAppearance,"Manual appearance survives a restart");
+reopenedAppearance.Remove("SelectedAppearance");
+Demand(WardrobeAppearance.Resolve(noBase,reopenedAppearance,false,[],[],appearanceIds.Contains)==null,"Reset state falls back to actual game appearance");
+var appearanceSettings=JObject.Parse("""{"bodyhair":"None","part:Chest":"Medium","nail:Finger1":"#FFFFFF"}""");
+var appearanceOverrides=JObject.Parse("""{"bodyhair":"Light"}""");
+var composedSettings=WardrobeAppearance.MergeSettings(appearanceSettings,appearanceOverrides);
+Demand(composedSettings.Value<string>("bodyhair")=="Light" && composedSettings.Value<string>("part:Chest")=="Medium" && appearanceSettings.Value<string>("bodyhair")=="None","Outfit settings override the appearance preset without mutating either source");
+var filterItem=new WardrobeItem(77,"Example coat",0,2,"BRD / MCH",65,280,"Crafting|Dungeons",true,"Example dungeon","Ranged");
+Demand(new WardrobeGearFilter(Job:"BRD",Source:"Dungeons",MinLevel:60,MaxLevel:70,DyeChannels:2,WearableOnly:true).Matches(filterItem,"Glamour Dresser"),"Gear filters combine source, job, levels, dyes and wearability");
+Demand(new WardrobeGearFilter(Job:"role:Ranged",Source:"Raids|Crafting").Matches(filterItem,"Inventory"),"Gear roles and multiple selected acquisition sources work together");
+Demand(!new WardrobeGearFilter(Job:"PLD").Matches(filterItem,"Inventory") && !new WardrobeGearFilter(MaxItemLevel:270).Matches(filterItem,"Inventory"),"Gear filtering rejects incompatible job and item level");
+Demand(!new WardrobeGearFilter().Matches(filterItem,"Source exemption") && new WardrobeGearFilter(Availability:"Allowed").Matches(filterItem,"Source exemption"),"Owned and allowed gear remain distinct");
+Demand(!new WardrobeGearFilter(WearableOnly:true).Matches(filterItem with{Wearable=false},"Equipped"),"Wearability filtering respects race/gender restrictions");
+Console.WriteLine("Appearance priority, restart persistence, setting composition and expanded gear filters passed.");
+var legacyAppearanceId=Guid.NewGuid();var legacyOutfitId=Guid.NewGuid();var secondOutfit=Guid.NewGuid();
+var legacyAppearance=JObject.Parse("""{"Name":"Existing base","Customize":{"Race":{"Value":4,"Apply":true},"Clan":{"Value":7,"Apply":true}},"Equipment":{"Body":{"ItemId":999}}}""");
+var originalAppearance=legacyAppearance.DeepClone();
+var beforeAppearanceMigration=new JObject{["Plans"]=new JObject{[legacyOutfitId.ToString()]=new JObject{["BaseDesign"]=legacyAppearanceId.ToString(),["Equipment"]=new JObject()},[secondOutfit.ToString()]=new JObject{["BaseDesign"]=legacyAppearanceId.ToString(),["Equipment"]=new JObject()}},["Assignments"]=appearanceCharacter.DeepClone(),["FavouriteDesigns"]=new JArray(legacyOutfitId.ToString())};
+var missedMigration=(JObject)beforeAppearanceMigration.DeepClone();
+Demand(!WardrobeAppearance.MigrateBases(missedMigration,_=>null)&&JToken.DeepEquals(missedMigration,beforeAppearanceMigration),"Unavailable legacy bases leave the wardrobe and links untouched");
+Demand(WardrobeAppearance.MigrateBases(beforeAppearanceMigration,id=>id==legacyAppearanceId?legacyAppearance:null),"Existing linked bases import into the local appearance library");
+Demand(((JObject)beforeAppearanceMigration["Plans"]!).Count==3 && WardrobeAppearance.IsPreset(beforeAppearanceMigration["Plans"]![legacyAppearanceId.ToString()] as JObject)
+    && ((JObject)beforeAppearanceMigration["Plans"]![legacyAppearanceId.ToString()]!["Equipment"]!).Count==0
+    && JToken.DeepEquals(originalAppearance,legacyAppearance),"Shared bases are copied once, appearance-only, without changing the Glamourer source");
+Demand(!WardrobeAppearance.MigrateBases(beforeAppearanceMigration,_=>throw new Exception("Read an already migrated base")),"Appearance base migration is idempotent");
+Console.WriteLine("Shared legacy-base migration, missing-source preservation and idempotence passed.");
+((JObject)beforeAppearanceMigration["Plans"]![legacyOutfitId.ToString()]!["Equipment"]!)["Body"]=new JObject{["ItemId"]=456,["Apply"]=true};
+Demand(WardrobeStore.ItemIds((JObject)beforeAppearanceMigration["Plans"]!,["Body"],_=>true).SequenceEqual(new uint[]{456}),"Steward sees outfit items and ignores the equipment in original appearance-base sources");

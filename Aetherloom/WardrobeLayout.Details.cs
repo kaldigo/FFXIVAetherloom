@@ -9,7 +9,7 @@ internal sealed partial class WardrobeLayout
     private readonly Dictionary<string,HashSet<string>> filters=WardrobeMetadata.Filters.ToDictionary(g=>g,_=>new HashSet<string>(StringComparer.OrdinalIgnoreCase));
     private bool onlyAvailable,onlyFavourites;
     private int FilterCount=>filters.Values.Count(set=>set.Count>0)+(onlyAvailable?1:0)+(onlyFavourites?1:0);
-    private string optionSearch="",baseSearch="";
+    private string optionSearch="";
     private static readonly Dictionary<string,uint> Swatches=new(StringComparer.OrdinalIgnoreCase)
     {
         ["Beige"]=0xffa6d5df,["Black"]=0xff202020,["Blue"]=0xffce754e,["Brown"]=0xff38547e,
@@ -21,13 +21,13 @@ internal sealed partial class WardrobeLayout
     private void SidebarActions()
     {
         var right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X;
-        ImGui.SetWindowFontScale(1.4f); ImGui.TextUnformatted("Wardrobe"); ImGui.SetWindowFontScale(1);
-        ImGui.SameLine();ImGui.SetCursorPosX(right-4*29*S-3*ImGui.GetStyle().ItemSpacing.X);
+        ImGui.SetWindowFontScale(1.4f); ImGui.TextUnformatted(wardrobe.AppearanceMode?"Appearances":"Wardrobe"); ImGui.SetWindowFontScale(1);
+        int actionCount=wardrobe.AppearanceMode?3:4;
+        ImGui.SameLine();ImGui.SetCursorPosX(right-actionCount*29*S-(actionCount-1)*ImGui.GetStyle().ItemSpacing.X);
         if(IconAction("New design")){newName="";ImGui.OpenPopup("new-design");}
         ImGui.SameLine();
         if(IconAction("New folder")){folderName="";ImGui.OpenPopup("new-folder");}
-        ImGui.SameLine();
-        if(IconAction("Import"))ImGui.OpenPopup("wardrobe-import");
+        if(!wardrobe.AppearanceMode){ImGui.SameLine();if(IconAction("Import"))ImGui.OpenPopup("wardrobe-import");}
         ImGui.SameLine();
         if(IconAction("Settings"))settingsOpen=true;
     }
@@ -72,7 +72,7 @@ internal sealed partial class WardrobeLayout
     private LibraryDesign[] SearchAndFilters()
     {
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X-(FilterCount>0?45:29)*S-ImGui.GetStyle().ItemSpacing.X);
-        ImGui.InputTextWithHint("##filter","Search wardrobe",ref filter,128);
+        ImGui.InputTextWithHint("##filter",wardrobe.AppearanceMode?"Search presets":"Search wardrobe",ref filter,128);
         ImGui.SameLine();
         if(IconAction("Wardrobe filters",FilterCount))ImGui.OpenPopup("filters");
         AutoOpen("filters","filters");
@@ -361,35 +361,6 @@ internal sealed partial class WardrobeLayout
             ImGui.PopID();
         }
         ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
-        ImGui.AlignTextToFramePadding();ImGui.TextUnformatted("Base design");ImGui.SameLine(112*S);
-        var linked=wardrobe.LinkedBase;
-        var choicesForBase=wardrobe.Bases.OrderBy(d=>d.Name,StringComparer.OrdinalIgnoreCase).ThenBy(d=>d.Id).ToArray();
-        var caption=linked==null?"None":choicesForBase.FirstOrDefault(d=>d.Id==linked)?.Name??"Unavailable base";
-        if(ImGui.Button(caption+"###base-design",new Vector2(-1,0))){baseSearch="";wardrobe.ScanBases(true);ImGui.OpenPopup("bases");}
-        if(WorkspaceControls.BeginPicker("bases",320,300))
-        {
-            try
-            {
-                bool scanning=wardrobe.ScanBases(false);
-                WorkspaceControls.PickerHeading("Appearance base");
-                ImGui.SetNextItemWidth(-1);ImGui.InputTextWithHint("##find-base","Search designs",ref baseSearch,100);
-                if(ImGui.Selectable("None",linked==null))wardrobe.SetBase(null);
-                ImGui.TextDisabled(scanning?"Looking for tagged Glamourer designs...":"Glamourer tag: aetherloom-base");
-                Guid? picked=null;
-                if(ImGui.BeginChild("base-list",new Vector2(-1,165*S)))
-                {
-                    foreach(var d in choicesForBase.Where(d=>d.Name.Contains(baseSearch,StringComparison.OrdinalIgnoreCase)))
-                    {
-                        var name=d.Folder.Length==0?d.Name:d.Folder+"/"+d.Name;
-                        if(ImGui.Selectable(name+"###"+d.Id,d.Id==linked))picked=d.Id;
-                        if(ImGui.IsItemHovered())ImGui.SetTooltip(d.Id.ToString());
-                    }
-                }
-                ImGui.EndChild();
-                if(picked.HasValue){wardrobe.SetBase(picked);ImGui.CloseCurrentPopup();}
-            }
-            finally{WorkspaceControls.EndPicker();}
-        }
     }
 
     private void SettingsNavigation()

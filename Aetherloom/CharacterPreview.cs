@@ -22,6 +22,10 @@ internal sealed unsafe class CharacterPreview : IDisposable
     // The eighth portrait target is shared with the game's party portraits.
     private const uint Slot = 7;
     private const int ActorIndex = 440 + (int)Slot;
+    internal Func<int,JObject,string>? ConfigureResources;
+    internal Action? ReleaseResources;
+    private bool resourcesReady;
+    private long resourcesRetry;
     private readonly IFramework framework;
     private readonly IGameGui gameGui;
     private readonly ICondition conditions;
@@ -164,7 +168,10 @@ internal sealed unsafe class CharacterPreview : IDisposable
                     look=WardrobeBase.WithLipColor(look,desired["LipColorOverride"] as JObject,model.CustomizeData.Race,previous);
                     notes=PreviewOutfit.Apply(ref model,gear,look,data,previous);
                 }
-                if(view==null || !SameModel(ref model,ref loadedModel))
+                if(view==null || !SameModel(ref model,ref loadedModel)
+                    || !JToken.DeepEquals(desired?["Aetherform"],loadedDesign?["Aetherform"])
+                    || !JToken.DeepEquals(desired?["GearSettings"],loadedDesign?["GearSettings"])
+                    || !JToken.DeepEquals(desired?["ResourceRevision"],loadedDesign?["ResourceRevision"]))
                 {
                     if(view!=null)
                     {
@@ -181,6 +188,11 @@ internal sealed unsafe class CharacterPreview : IDisposable
             }
         }
 
+        if(!resourcesReady && view->GetCharacter()!=null && now>=resourcesRetry && desired!=null && ConfigureResources is {} configure)
+        {
+            string error=configure(ActorIndex,desired);resourcesReady=error.Length==0;resourcesRetry=now+1500;
+            if(error.Length>0)log.Debug("Preview refit configuration: "+error);
+        }
         var native = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
         if (native != null) view->Render(native->FrameCounter);
         var stage = "Waiting for the native character renderer.";
@@ -290,6 +302,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
         view=memory->Ctor();
         loadedModel=model;view->ModelData=model;
         view->Initialize(null,Slot,0);
+        resourcesReady=ConfigureResources==null;resourcesRetry=0;
         player=actor;lastImageOrStart=Environment.TickCount64;lastProgress=null;firstFrame=true;
         return true;
     }
@@ -406,6 +419,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
     {
         cameraInput.EndDrag();
         if (view == null) return;
+        ReleaseResources?.Invoke();
         textureId = 0;
         zoomDelta = 0;
         rotate = pan = Vector2.Zero;
@@ -419,6 +433,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
 
     public void Dispose()
     {
+        ReleaseResources?.Invoke();
         framework.Update -= Update;
         addons.UnregisterListener(AddonEvent.PreSetup, "BannerParty", OnPartyPortraits);
         Close();

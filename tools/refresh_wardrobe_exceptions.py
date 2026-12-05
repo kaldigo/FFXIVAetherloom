@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 from tools.wardrobe_exceptions import generate
 from tools.wardrobe_sources import classify
 from tools.wardrobe_duties import classify_duties
+from tools.wardrobe_gear_sources import classify_gear_sources
 
 
 def download(url):
@@ -48,7 +49,7 @@ def refresh():
         directory = Path(folder)
         game_commit = json.loads(download('https://api.github.com/repos/xivapi/ffxiv-datamining/commits/master'))['sha']
         extract_commit = json.loads(download('https://api.github.com/repos/ffxiv-teamcraft/ffxiv-teamcraft/commits?path=libs/data/src/lib/extracts/extracts.json&per_page=1'))[0]['sha']
-        for name in ('Cabinet', 'Quest', 'JournalGenre', 'Achievement', 'AchievementCategory', 'SpecialShop'):
+        for name in ('Cabinet', 'Quest', 'JournalGenre', 'Achievement', 'AchievementCategory', 'SpecialShop', 'Item'):
             (directory / (name + '.csv')).write_bytes(download(f'https://raw.githubusercontent.com/xivapi/ffxiv-datamining/{game_commit}/csv/en/{name}.csv'))
         (directory / 'extracts.json').write_bytes(download(f'https://raw.githubusercontent.com/ffxiv-teamcraft/ffxiv-teamcraft/{extract_commit}/libs/data/src/lib/extracts/extracts.json'))
         collection = json.loads(download('https://ffxivcollect.com/api/armoires'))
@@ -59,11 +60,15 @@ def refresh():
         result = generate(directory, supplemental=releases)
         sources = classify(directory, releases)
         duties = classify_duties(directory)
+        with (directory / 'Item.csv').open(encoding='utf-8-sig', newline='') as file:
+            names = {int(row['#']): row['Name'] for row in csv.DictReader(file)}
+        gear_sources = classify_gear_sources(directory, sources, names)
         if not result or not duties:
             raise ValueError('Refusing to publish an empty exemption catalog.')
         (root / 'Aetherloom/WardrobeExceptions.json').write_text(json.dumps(result) + '\n', encoding='utf-8')
         (root / 'Aetherloom/WardrobeSources.json').write_text(json.dumps(sources, separators=(',', ':')) + '\n', encoding='utf-8')
         (root / 'Aetherloom/WardrobeDutySources.json').write_text(json.dumps(duties, separators=(',', ':')) + '\n', encoding='utf-8')
+        (root / 'Aetherloom/WardrobeGearSources.json').write_text(json.dumps(gear_sources, separators=(',', ':')) + '\n', encoding='utf-8')
         print(f'Generated {len(result)} exceptions; game {game_commit}, extracts {extract_commit}, {len(items)} current store items.')
 
 

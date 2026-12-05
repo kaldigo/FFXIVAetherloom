@@ -2,7 +2,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Aetherloom;
 
-internal readonly record struct WardrobeAssignment(ulong Character,uint Job,uint Zone,Guid Design)
+internal readonly record struct WardrobeAssignment(ulong Character,uint Job,uint Zone,Guid Design,Guid Appearance=default)
 {
     // Both the automation and editor pass most-specific-first location and job chains.
     internal static (string Key,Guid Design)? Winner(JObject rules,IEnumerable<string> places,IEnumerable<string> jobs,Func<Guid,bool> visible)

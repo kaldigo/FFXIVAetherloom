@@ -1,6 +1,6 @@
 # Aetherloom UI and feature plan
 
-Updated 5 December 2026. This is the agreed feature plan and a set of visual proposals, not an implementation or release of these features. The mockups illustrate layout; exact Aetherform choices come from its testing API/catalogue rather than hardcoded lists in Aetherloom.
+Updated 5 December 2026. This is the agreed feature plan. The implementation is on coordinated feature branches; see [implementation review](wardrobe/next-features/implemented/README.md) for actual UI captures, checks and remaining native acceptance. No plugin release is implied by this document. The mockups illustrate layout; exact Aetherform choices come from its testing API/catalogue rather than hardcoded lists in Aetherloom.
 
 ## Current foundation
 

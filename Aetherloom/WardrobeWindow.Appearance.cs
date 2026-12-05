@@ -1,0 +1,163 @@
+using System.IO;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using Newtonsoft.Json.Linq;
+
+namespace Aetherloom;
+
+internal sealed partial class WardrobeWindow
+{
+    private WardrobeFormClient? form;
+    private JObject formOptions=new();
+    private string formKey="";
+    private ulong formCharacter;
+    private long nextFormRefresh;
+    private JObject? gearPreview;
+    private bool appearanceMigration;
+    public bool AppearanceMode
+    {
+        get=>saved.Value<bool>("AppearanceMode");
+        set
+        {
+            if(value==AppearanceMode)return;
+            EndGearPreview();saved[AppearanceMode?"LastAppearance":"LastOutfit"]=Selected.ToString();
+            saved["AppearanceMode"]=value;MigrateAppearanceBases();
+            var last=WardrobeAppearance.Id(saved[value?"LastAppearance":"LastOutfit"]);
+            Select(last is {} id && library.ContainsKey(id)&&IsAppearance(id)==value?id:Designs.OrderBy(d=>d.Name).Select(d=>d.Id).FirstOrDefault());
+            ruleNotes.Clear();Write();
+        }
+    }
+    private bool IsAppearance(Guid id)=>WardrobeAppearance.IsPreset(Plans[id.ToString()] as JObject);
+    private JObject AppearanceCharacter
+    {
+        get
+        {
+            var all=(JObject)(saved["AppearanceCharacters"]??=new JObject());
+            return (JObject)(all[ownership.Character.ToString()]??=new JObject());
+        }
+    }
+    private Guid? EffectiveAppearance(JObject? plan)=>WardrobeAppearance.Resolve(plan,AppearanceCharacter,AssignmentMode,
+        HasCharacter?locations.Current(client.TerritoryType,client.MapId):[],
+        objects.LocalPlayer is {} player?locations.JobChain(player.ClassJob.RowId):[],IsAppearance);
+    public string AppearanceContext=>EffectiveAppearance(AppearanceMode?null:design) is {} id
+        ?library.GetValueOrDefault(id)?.Name??"Appearance unavailable":"Actual game appearance";
+    public bool FurPattern=>AppearanceMode&&CurrentAppearanceRace()==7;
+    public string AppearanceSummary=>(new[]{"Unknown","Hyur","Elezen","Lalafell","Miqo'te","Roegadyn","Au Ra","Hrothgar","Viera"}.ElementAtOrDefault(CurrentAppearanceRace())??"Unknown")+" · "+(Style("Gender")==1?"Female":"Male");
+    private JObject EffectiveForm(JObject plan)
+    {
+        var preset=WardrobeAppearance.IsPreset(plan)?plan:EffectiveAppearance(plan) is {} id?Plans[id.ToString()] as JObject:null;
+        var result=WardrobeAppearance.MergeSettings(preset?["Aetherform"] as JObject,plan["Aetherform"] as JObject);
+        if(result.Count>0)result["$race"]=((preset?["Customize"]?["Race"]?.Value<int>("Value"))??(plan["Customize"]?["Race"]?.Value<int>("Value"))??VisibleRace()).ToString();
+        return result;
+    }
+    private void IndexAppearanceBases()
+    {
+        bases.Clear();foreach(var entry in library.Values.Where(d=>IsAppearance(d.Id)))bases[entry.Id]=entry;
+    }
+    private void MigrateAppearanceBases()
+    {
+        if(!LocalReady || appearanceMigration)return;
+        appearanceMigration=true;
+        try
+        {
+            var candidate=(JObject)Document().DeepClone();
+            if(!WardrobeAppearance.MigrateBases(candidate,GlamourerDesign))return;
+            if(File.Exists(file) && !File.Exists(file+".pre-appearances.bak"))File.Copy(file,file+".pre-appearances.bak");
+            Commit(candidate);
+        }
+        finally{appearanceMigration=false;}
+    }
+    private unsafe JObject CaptureAppearance()
+    {
+        var result=new JObject();if(objects.LocalPlayer is not {} player)return result;
+        var c=CharacterPreview.VisibleCustomize((Character*)player.Address);
+        foreach(var (key,index,mask) in WardrobeBase.Appearance)result[key]=new JObject{["Value"]=c.Data[index]&mask,["Apply"]=true};
+        return result;
+    }
+    public IEnumerable<(string Key,string Name,byte Value)> CharacterFields=>WardrobeBase.Appearance
+        .Where(f=>f.Key!="BodyType" )
+        .Select(f=>(f.Key,System.Text.RegularExpressions.Regex.Replace(f.Key,"([a-z])([A-Z])","$1 $2"),Style(f.Key)));
+    public string AetherformStatus=>form?.Status??"Aetherform integration is unavailable.";
+    private JObject FormState=>design["Aetherform"] as JObject??new();
+    private void RefreshForm()
+    {
+        form??=new(plugin);
+        if(formCharacter!=ownership.Character){CloseForm();formCharacter=ownership.Character;nextFormRefresh=0;}
+        var key=EffectiveForm(design).ToString();
+        if(key==formKey && Environment.TickCount64<nextFormRefresh && formOptions.Count>0)return;
+        nextFormRefresh=Environment.TickCount64+1200;
+        formKey=key;
+        var next=form.Options(EffectiveForm(design));
+        if(next.Value<string>("Revision")!=formOptions.Value<string>("Revision"))projection=null;
+        formOptions=next;
+    }
+    public IEnumerable<WardrobeSetting> AppearanceSettings(bool shape)
+    {
+        RefreshForm();return formOptions["Settings"]?.ToObject<WardrobeSetting[]>()?.Where(s=>(shape?s.Group=="Body shape":s.Group!="Body shape") && (s.Race==0 || !AppearanceMode&&LinkedBase==null || CurrentAppearanceRace()==s.Race)).Select(s=>s with{Applied=AppearanceMode||FormState.ContainsKey(s.Key)})??[];
+    }
+    private unsafe int VisibleRace()=>objects.LocalPlayer is {} player?CharacterPreview.VisibleCustomize((Character*)player.Address).Race:0;
+    private int CurrentAppearanceRace()
+    {
+        JObject? look=AppearanceMode?Look:EffectiveAppearance(design) is {} id?Plans[id.ToString()]?["Customize"] as JObject:null;
+        return look?["Race"]?.Value<int>("Value")??(look?["Clan"]?.Value<int>("Value") is {} clan?(clan+1)/2:VisibleRace());
+    }
+    public IEnumerable<WardrobeSetting> GearSettings(uint item)
+    {
+        form??=new(plugin);var options=form.Options(EffectiveForm(design),item);GearConfigurationStatus=options.Value<string>("Status")??form.Status;
+        return options["Settings"]?.ToObject<WardrobeSetting[]>()??[];
+    }
+    public string GearConfigurationStatus {get;private set;}="Choose an item to see its refit settings.";
+    public IReadOnlyDictionary<string,string> SavedGearSettings(uint item)=>design["GearSettings"]?[item.ToString()]?.ToObject<Dictionary<string,string>>()??new();
+    public void SetFormOverride(string key,bool applied)
+    {
+        if(applied)
+        {
+            var setting=AppearanceSettings(false).Concat(AppearanceSettings(true)).FirstOrDefault(s=>s.Key==key);
+            if(setting!=null)SetFormSetting(key,setting.Value);
+        }
+        else if(design["Aetherform"] is JObject settings){settings.Remove(key);formOptions=new();formKey="";Save();}
+    }
+    public void ClearFormSettings(){design.Remove("Aetherform");formOptions=new();formKey="";Save();}
+    public void SetFormSetting(string key,string value)
+    {
+        ((JObject)(design["Aetherform"]??=new JObject()))[key]=value;formKey="";formOptions=new();Save();
+    }
+    private JObject? appliedFormPlan;
+    private bool ApplyFormPlan(JObject plan,out string error)
+    {
+        form??=new(plugin);
+        bool success=form.Apply("Aetherloom.Live",0,EffectiveForm(plan),plan["GearSettings"] as JObject??new(),out error);
+        if(success)appliedFormPlan=(JObject)plan.DeepClone();
+        return success;
+    }
+    internal void CloseForm(){appliedFormPlan=null;form?.Release("Aetherloom.Live");form?.Release("Aetherloom.Preview");}
+    private string ConfigurePreviewForm(int actor,JObject outfit)
+    {
+        form??=new(plugin);
+        form.Apply("Aetherloom.Preview",actor,outfit["Aetherform"] as JObject??new(),outfit["GearSettings"] as JObject??new(),out var error);
+        return error;
+    }
+    public void ResetCharacter(){_=RevertAll();projection=null;}
+    public void PreviewGear(string slot,uint item,IReadOnlyDictionary<string,string>? options)
+    {
+        var key=slot+":"+item+":"+(options==null?"":string.Join('|',options.Select(p=>p.Key+"="+p.Value)));
+        if(gearPreview?.Value<string>("Key")==key)return;
+        gearPreview=new JObject{["Key"]=key,["Slot"]=slot,["Item"]=item,["Options"]=JObject.FromObject(options??new Dictionary<string,string>())};
+    }
+    public void EndGearPreview(){gearPreview=null;}
+    public void CommitGear(string slot,uint item,IReadOnlyDictionary<string,string> options)
+    {
+        SetItem(slot,item);((JObject)(design["GearSettings"]??=new JObject()))[item.ToString()]=JObject.FromObject(options);Save();EndGearPreview();
+    }
+    private JObject? browserProjection;
+    private JObject? browserSource,browserCandidate;
+    private JObject? BrowserProjection()
+    {
+        if(gearPreview==null || projection==null)return null;
+        if(ReferenceEquals(browserSource,projection)&&ReferenceEquals(browserCandidate,gearPreview))return browserProjection;
+        browserSource=projection;browserCandidate=gearPreview;browserProjection=(JObject)projection.DeepClone();
+        var slot=gearPreview.Value<string>("Slot")!;if(slot.StartsWith("MainHand"))slot="MainHand";if(slot.StartsWith("OffHand"))slot="OffHand";
+        browserProjection["Equipment"]![slot]=new JObject{["ItemId"]=gearPreview["Item"]!.DeepClone(),["Apply"]=true};
+        ((JObject)(browserProjection["GearSettings"]??=new JObject()))[gearPreview["Item"]!.ToString()]=gearPreview["Options"]!.DeepClone();
+        return browserProjection;
+    }
+}

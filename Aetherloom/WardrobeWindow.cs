@@ -19,6 +19,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
 {
     private readonly IDalamudPluginInterface plugin;
     private readonly IDataManager data;
+    private readonly IClientState client;
     private readonly ITextureProvider textures;
     public ImTextureID? HeaderMark => textures.GetFromManifestResource(typeof(WardrobeWindow).Assembly, "Aetherloom.mark.png").GetWrapOrDefault()?.Handle;
     private readonly IObjectTable objects;
@@ -34,7 +35,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private JObject? previewBaseLook;
     private bool LocalReady=>WardrobeStore.IsLocal(saved);
     public IReadOnlyCollection<string> Folders {get;private set;}=[];
-    public IEnumerable<LibraryDesign> Designs=>library.Values;
+    public IEnumerable<LibraryDesign> Designs=>library.Values.Where(d=>IsAppearance(d.Id)==AppearanceMode);
 
     private readonly Dictionary<string,List<WardrobeItem>> catalogs=[];
     private readonly Dictionary<uint,WardrobeItem> known=[];
@@ -68,10 +69,10 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private JObject Plans= new();
     private JObject assignments=new();
     public IEnumerable<WardrobeDye> Dyes=>dyes;
-    public WardrobeWindow(IDalamudPluginInterface plugin,IDataManager data,WardrobeOwnership ownership,CharacterPreview preview,ITextureProvider textures,IObjectTable objects,WardrobePlateWriter plates,IChatGui chat)
+    public WardrobeWindow(IDalamudPluginInterface plugin,IDataManager data,WardrobeOwnership ownership,CharacterPreview preview,ITextureProvider textures,IObjectTable objects,WardrobePlateWriter plates,IChatGui chat,IClientState client)
         :base("Aetherloom",WindowShell.HostFlags)
     {
-        this.chat=chat;this.plates=plates;locations=new(data);this.plugin=plugin;this.data=data;this.ownership=ownership;this.preview=preview;this.textures=textures;this.objects=objects;
+        this.client=client;this.chat=chat;this.plates=plates;locations=new(data);this.plugin=plugin;this.data=data;this.ownership=ownership;this.preview=preview;this.textures=textures;this.objects=objects;
         Size=new Vector2(1180,730);SizeCondition=ImGuiCond.FirstUseEver;
         SizeConstraints=new WindowSizeConstraints{MinimumSize=new(1000,500),MaximumSize=new(float.MaxValue)};
         file=Path.Combine(plugin.GetPluginConfigDirectory(),"wardrobe-plans.json");
@@ -84,6 +85,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         if(saved["FavouriteDesigns"] is JArray starred)
             foreach(var token in starred)if(Guid.TryParse(token.ToString(),out var id))favourites.Add(id);
         layout=new(this);
+        preview.ConfigureResources=ConfigurePreviewForm;
+        preview.ReleaseResources=()=>form?.Release("Aetherloom.Preview");
         if(LocalReady)
         {
             var candidate=(JObject)saved.DeepClone();
@@ -91,12 +94,13 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
             {saved=candidate;Message="Assignment migration is active but could not be saved: "+ex.Message;}
             IndexLocal();
+            MigrateAppearanceBases();
         }
     }
     public override void PreDraw()=>WindowShell.PushHostStyle();
     public override void PostDraw()=>WindowShell.PopHostStyle();
     public override void OnOpen(){ projection=null;Refresh(); preview.Start(); }
-    public override void OnClose()=>preview.Close();
+    public override void OnClose(){preview.Close();form?.Release("Aetherloom.Preview");EndGearPreview();}
     public override void Draw()
     {
         if(Environment.TickCount64>=nextRefresh)Refresh();
@@ -122,11 +126,12 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
 
     private void Refresh()
     {
+        RefreshForm();
         nextRefresh=Environment.TickCount64+1200;
         try
         {
             if(!LocalReady)MigrateFromGlamourer();
-            if(IsOpen && LinkedBase.HasValue && projection!=null)
+            if(IsOpen && (LinkedBase.HasValue || AppearanceCharacter.ContainsKey("SelectedAppearance") || AssignmentMode) && projection!=null)
             {
                 bool found=ReadBase(design,out var look,out var error);
                 if(!JToken.DeepEquals(look,previewBaseLook) || projectionError!=(found?null:error))
@@ -170,6 +175,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         if(saved["FavouriteDesigns"] is JArray stars)
             foreach(var star in stars)if(Guid.TryParse(star.ToString(),out var id))favourites.Add(id);
         referenceIds=null;assignedJobTerms=null;ruleNotes.Clear();weaponJobTerms.Clear();wearableGear.Clear();
+        IndexAppearanceBases();
         if(!library.ContainsKey(Selected))
             Select(Designs.OrderBy(d=>d.Name).Select(d=>d.Id).FirstOrDefault());
         else if(!JToken.DeepEquals(Plans[Selected.ToString()],design))
@@ -244,7 +250,11 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public bool Create(string name,string folder)
     {
         var id=Guid.NewGuid();
-        if(!AddPlan(id,new JObject{["Equipment"]=new JObject(),["Customize"]=new JObject(),["Tags"]=new JArray(WardrobeLibrary.Tag)},name,folder))return false;
+        var created=new JObject{["Equipment"]=new JObject(),["Customize"]=new JObject(),["Tags"]=new JArray(WardrobeLibrary.Tag)};
+        if(AppearanceMode){created["Kind"]="Appearance";created["Customize"]=CaptureAppearance();
+            form??=new(plugin);var current=form.Options(new())["Settings"]?.ToObject<WardrobeSetting[]>()??[];
+            created["Aetherform"]=JObject.FromObject(current.Where(s=>s.Enabled).ToDictionary(s=>s.Key,s=>s.Value));}
+        if(!AddPlan(id,created,name,folder))return false;
         Select(id);return true;
     }
     public bool CreateFolder(string parent,string name)
@@ -271,7 +281,12 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     {
         ((JObject)doc["Plans"]!).Remove(id.ToString());
         doc["FavouriteDesigns"]=new JArray(favourites.Where(f=>f!=id).Select(f=>f.ToString()));
-        foreach(var character in ((JObject)doc["Assignments"]!).Properties().Select(p=>p.Value).OfType<JObject>())
+        foreach(var other in ((JObject)doc["Plans"]!).Properties().Select(p=>p.Value).OfType<JObject>())
+            if(WardrobeAppearance.Id(other["BaseDesign"])==id)other.Remove("BaseDesign");
+        if(doc["AppearanceCharacters"] is JObject appearances)
+            foreach(var character in appearances.Properties().Select(p=>p.Value).OfType<JObject>())
+                if(WardrobeAppearance.Id(character["SelectedAppearance"])==id)character.Remove("SelectedAppearance");
+        foreach(var character in new[]{doc["Assignments"],doc["AppearanceCharacters"]}.OfType<JObject>().SelectMany(a=>a.Properties()).Select(p=>p.Value).OfType<JObject>())
             foreach(var section in new[]{"Rules","Jobs","Zones"})
                 if(character[section] is JObject bindings)
                     foreach(var binding in bindings.Properties().Where(p=>Guid.TryParse(p.Value.ToString(),out var owner) && owner==id).ToArray())
@@ -362,7 +377,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private WardrobeItem FromRow(Item item)
     {
         var jobs="";
-        if(item.EquipSlotCategory.Value.MainHand>0 || item.EquipSlotCategory.Value.OffHand>0)
+        if(item.EquipSlotCategory.RowId!=0)
         {
             var category=item.ClassJobCategory.Value;
             if(!eligibleJobs.TryGetValue(category.RowId,out jobs))
@@ -373,7 +388,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
                 eligibleJobs[category.RowId]=jobs=string.Join(" / ",labels);
             }
         }
-        return new(item.RowId,item.Name.ExtractText(),item.Icon,item.DyeCount,jobs);
+        return new(item.RowId,item.Name.ExtractText(),item.Icon,item.DyeCount,jobs,item.LevelEquip,(int)item.LevelItem.RowId,
+            GearSources(item.RowId),ItemWearable(item.RowId),GearSourceDetail(item.RowId),GearRoles(jobs));
     }
     public IEnumerable<WardrobeSlot> Slots(bool accessories)
     {
@@ -417,7 +433,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         if(id>uint.MaxValue || !data.GetExcelSheet<Item>().TryGetRow((uint)id,out var item))return null;
         return WardrobeWeapons.OffHand(plan,key,main,item.ItemUICategory.RowId,item.ModelSub!=0);
     }
-    public object OwnershipSnapshot=>ownership.Snapshot;
+    public object OwnershipSnapshot=>GearView;
     public IEnumerable<(string Key,string Name)> WeaponJobs=>data.GetExcelSheet<ClassJob>(Dalamud.Game.ClientLanguage.English)
         .Where(j=>j.RowId>0 && j.Abbreviation.ExtractText().Length>0)
         .Select(j=>(j.Abbreviation.ExtractText(),j.Name.ExtractText()));
@@ -487,6 +503,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     {
         if(objects.LocalPlayer is not {} actor)return [];
         var c=EditorAppearance((Character*)actor.Address);
+        if(key is not ("Hairstyle" or "FacePaint"))return CharacterStyles(c.Tribe,c.Sex,key);
         if(c.Tribe==0||c.Sex>1)return [];
         var cache=(c.Tribe,c.Sex,c.Face,key);
         if(styles.TryGetValue(cache,out var found))return found;
@@ -527,6 +544,9 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         var c=EditorAppearance((Character*)actor.Address);
         // human.cmp contains two 2304-color global blocks followed by 1280 colors per clan/sex.
         int index=key switch{
+            "SkinColor"=>4608+((c.Tribe-1)*2+c.Sex)*1280+768+value,
+            "EyeColorRight" or "EyeColorLeft"=>2304+value,
+            "TattooColor"=>2304+768+value,
             "HairColor"=>4608+((c.Tribe-1)*2+c.Sex)*1280+1024+value,
             "HighlightsColor"=>2304+256+value,
             "LipColor"=>value<128?512+value:1024+value-128,
@@ -537,6 +557,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     {
         if(key=="LipColor")
         {
+            if(AppearanceMode && Look[key]?.Value<byte?>("Value") is {} presetShade)return presetShade;
             if(design["LipColorOverride"]?.Value<byte?>("Value") is {} shade)return shade;
             return objects.LocalPlayer is {} player?EditorAppearance((Character*)player.Address).Data[20]:(byte)0;
         }
@@ -550,8 +571,33 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public void SetStyle(string key,byte value)
     {
         var field=new JObject{["Value"]=value,["Apply"]=true};
-        if(key=="LipColor")design["LipColorOverride"]=field;
+        if(key=="LipColor" && !AppearanceMode)design["LipColorOverride"]=field;
         else Look[key]=field;
+        if(key is "Race" or "Clan" or "Gender")
+        {
+            byte clan=(byte)(Look["Clan"]?.Value<byte>("Value")??1),gender=(byte)(Look["Gender"]?.Value<byte>("Value")??0);
+            if(key=="Race")
+            {
+                clan=(byte)((Math.Clamp((int)value,1,8)-1)*2+(Math.Max(1,(int)clan)-1)%2+1);
+                Look["Clan"]=new JObject{["Value"]=clan,["Apply"]=true};
+            }
+            if(key is "Race" or "Clan")Look["Race"]=new JObject{["Value"]=(clan+1)/2,["Apply"]=true};
+            foreach(var other in new[]{"Face","Eyebrows","EyeShape","Nose","Jaw","Mouth","TailShape"})
+            {
+                var choices=CharacterStyles(clan,gender,other).ToArray();
+                if(choices.Length>0 && !choices.Any(c=>c.Id==(Look[other]?.Value<byte>("Value")??0)))
+                    Look[other]=new JObject{["Value"]=choices[0].Id,["Apply"]=true};
+            }
+            if(data.GetExcelSheet<HairMakeType>().TryGetRow((uint)((clan-1)*2+gender),out var hairRow))
+            foreach(var menu in hairRow.CharaMakeStruct.Where(m=>m.Customize is 6 or 24))
+            {
+                string styleKey=menu.Customize==6?"Hairstyle":"FacePaint";
+                var options=menu.SubMenuParam.Take(menu.SubMenuNum).Where(i=>i!=uint.MaxValue).Select(i=>data.GetExcelSheet<CharaMakeCustomize>().GetRowOrDefault(i)?.FeatureID??0).Where(i=>i!=0).ToArray();
+                byte current=Look[styleKey]?.Value<byte>("Value")??0;
+                if(options.Length>0 && !options.Contains(current) && !(styleKey=="FacePaint"&&current==0))Look[styleKey]=new JObject{["Value"]=options[0],["Apply"]=true};
+            }
+            foreach(var flag in WardrobeBase.Appearance.Where(f=>f.Index==12))Look[flag.Key]=new JObject{["Value"]=0,["Apply"]=true};
+        }
         Save();
     }
     public bool HasCharacter=>ownership.Character!=0;
@@ -600,6 +646,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
                 if(found)
                 {
                     projection["Customize"]=WardrobeBase.Compose(baseLook,Look);
+                    projection["Aetherform"]=EffectiveForm(design);
+                    projection["ResourceRevision"]=formOptions.Value<string>("Revision");
                     if(HasCharacter && CharacterSettings["AppliedFields"] is JObject ledger)projection["PreviousBase"]=ledger.DeepClone();
                     var gear=(JObject)projection["Equipment"]!;
                     var key=PreviewHand;
@@ -617,7 +665,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     {
         PrepareProjection();
         if(projectionError!=null){preview.Draw(null);ImGui.TextWrapped(projectionError);return;}
-        preview.Draw(projection);
+        preview.Draw(BrowserProjection()??projection);
     }
 }
 

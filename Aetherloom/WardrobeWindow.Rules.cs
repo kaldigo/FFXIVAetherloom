@@ -14,7 +14,8 @@ internal sealed partial class WardrobeWindow
             var created=new JObject();assignments[key]=created;return created;
         }
     }
-    private JObject Rules=>WardrobeAssignment.Rules(CharacterSettings);
+    private JObject EditorCharacter=>AppearanceMode?AppearanceCharacter:CharacterSettings;
+    private JObject Rules=>WardrobeAssignment.Rules(EditorCharacter);
     public bool AssignmentMode
     {
         get=>saved.Value<bool?>("AssignmentMode")??true;
@@ -22,13 +23,13 @@ internal sealed partial class WardrobeWindow
     }
     internal int ModeRevision {get;private set;}
     public IEnumerable<(string Key,string Name)> RuleOptions(string type)=>locations.Options(type);
-    public IEnumerable<(string Key,string Reason)> ReviewRules=>CharacterSettings["ReviewRules"] is JObject review
+    public IEnumerable<(string Key,string Reason)> ReviewRules=>EditorCharacter["ReviewRules"] is JObject review
         ?review.Properties().Where(p=>Guid.TryParse(p.Value["Design"]?.ToString(),out var id) && id==Selected)
             .Select(p=>(p.Name,p.Value.Value<string>("Reason")??"Choose a replacement location."))
         :[];
     public void DismissReview(string key)
     {
-        if(CharacterSettings["ReviewRules"] is JObject review && Guid.TryParse(review[key]?["Design"]?.ToString(),out var id) && id==Selected)
+        if(EditorCharacter["ReviewRules"] is JObject review && Guid.TryParse(review[key]?["Design"]?.ToString(),out var id) && id==Selected)
         {review.Remove(key);Write();}
     }
     public Guid? RuleOwner(string key)=>WardrobeAssignment.Owner(Rules,key);
@@ -74,7 +75,7 @@ internal sealed partial class WardrobeWindow
         var character=ownership.Character.ToString();
         return EditLibrary(doc=>
         {
-            var bindings=(JObject)(doc["Assignments"]??=new JObject());
+            var bindings=(JObject)(doc[AppearanceMode?"AppearanceCharacters":"Assignments"]??=new JObject());
             var settings=(JObject)(bindings[character]??=new JObject());
             if(!WardrobeAssignment.EditMany(WardrobeAssignment.Rules(settings),Selected,expected))
                 throw new System.IO.InvalidDataException("An assignment changed. Review the selections and try again.");
@@ -90,7 +91,7 @@ internal sealed partial class WardrobeWindow
             if(IsOpen && layout.Tab=="Assignments")locations.Current(territory,map);
             return false;
         }
-        if(Rules.Count==0 && !HasAppliedFields)
+        if(WardrobeAssignment.Rules(CharacterSettings).Count==0 && WardrobeAssignment.Rules(AppearanceCharacter).Count==0 && !HasAppliedFields && !AppearanceCharacter.ContainsKey("SelectedAppearance"))
         {
             if(IsOpen && layout.Tab=="Assignments")locations.Current(territory,map);
             assignment=new(ownership.Character,job,territory,Guid.Empty);
@@ -99,8 +100,9 @@ internal sealed partial class WardrobeWindow
         if(Environment.TickCount64>=nextRefresh)Refresh();
         if(!LocalReady)return false;
         var places=locations.Current(territory,map);
-        assignment=WardrobeAssignment.Resolve(CharacterSettings,ownership.Character,job,territory,library.ContainsKey,places,locations.JobChain(job))
+        assignment=WardrobeAssignment.Resolve(CharacterSettings,ownership.Character,job,territory,id=>library.ContainsKey(id)&&!IsAppearance(id),places,locations.JobChain(job))
             ?? new(ownership.Character,job,territory,Guid.Empty);
+        assignment=assignment with {Appearance=EffectiveAppearance(Plans[assignment.Design.ToString()] as JObject)??Guid.Empty};
         return true;
     }
 }

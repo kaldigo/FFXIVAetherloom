@@ -17,5 +17,6 @@
     <EmbeddedResource Include="WardrobeExceptions.json" />
     <EmbeddedResource Include="WardrobeSources.json" />
     <EmbeddedResource Include="WardrobeDutySources.json" />
+    <EmbeddedResource Include="WardrobeGearSources.json" />
   </ItemGroup>
 </Project>
