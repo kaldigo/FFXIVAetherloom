@@ -51,6 +51,7 @@ internal interface IWardrobe
     byte Style(string key);
     uint AppearanceColor(string key,byte value);
     Picture? Icon(uint icon);
+    Picture? JobIcon(string abbreviation)=>null;
     string Availability(uint item);
     void Select(Guid id);
     IReadOnlyCollection<string> Folders { get; }

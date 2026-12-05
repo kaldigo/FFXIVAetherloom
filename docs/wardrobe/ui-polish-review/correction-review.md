@@ -52,7 +52,7 @@ The final captures use 1568 × 1000 for Appearance and the browser, and 1586 × 
 | --- | --- |
 | Title and favourite | Large title with an unboxed favourite action. |
 | Ownership bypass | Right-side label and switch retained; per-design behaviour unchanged. |
-| Weapon/job badge | Separate teal weapon/job badge with weapon glyph. |
+| Weapon/job badge | Separate teal badges with actual game job icons and job abbreviations. Multiple main hands produce distinct job badges; duplicates are omitted. |
 | Tag chips | Separate metadata chips; overflow count preserved rather than discarding additional tags. |
 | Base appearance card | Compact card with label/dropdown row and helper/current-context row; narrow mode stacks context. |
 | Hair & face disclosure | Outlined disclosure with leading chevron, explanatory text and trailing affordance at full width. |
