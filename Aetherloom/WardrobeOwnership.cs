@@ -25,6 +25,10 @@ public sealed class WardrobeOwnership : IDisposable
     private readonly (uint Row, uint Item)[] _cabinet;
     private readonly Dictionary<uint, uint[]> _outfits;
     private readonly Dictionary<uint,int> _sources;
+    private readonly HashSet<uint> _marketable;
+    private readonly Dictionary<uint,uint[]> _dutySources;
+    private readonly uint[] _duties;
+    private int _dutyCursor;
     internal WardrobeRestrictions Restrictions {get;private set;}=new();
     private object? view;
     private OwnershipSnapshot? viewSnapshot;
@@ -52,6 +56,16 @@ public sealed class WardrobeOwnership : IDisposable
         });
         using var catalog = typeof(WardrobeOwnership).Assembly.GetManifestResourceStream("Aetherloom.WardrobeSources.json")!;
         _sources = WardrobeRestrictions.ReadCatalog(catalog);
+        _marketable = data.GetExcelSheet<Item>().Where(item=>!item.IsUntradable && item.ItemSearchCategory.RowId!=0)
+            .Select(item=>item.RowId).ToHashSet();
+        using var dutyCatalog = typeof(WardrobeOwnership).Assembly.GetManifestResourceStream("Aetherloom.WardrobeDutySources.json")!;
+        var supportedDuties = data.GetExcelSheet<Lumina.Excel.Sheets.InstanceContent>()
+            .Where(row=>row.ContentFinderCondition.ValueNullable is {} duty && duty.ContentType.RowId is 2 or 4 or 5)
+            .Select(row=>row.RowId).ToHashSet();
+        _dutySources = WardrobeDutySources.Read(dutyCatalog).Select(row=>
+            (row.Key,Ids:row.Value.Where(supportedDuties.Contains).ToArray()))
+            .Where(row=>row.Ids.Length>0).ToDictionary(row=>row.Key,row=>row.Ids);
+        _duties = _dutySources.Values.SelectMany(ids=>ids).Distinct().Order().ToArray();
         addons.RegisterListener(AddonEvent.PreClose, ["Cabinet", "CabinetWithdraw"], OnArmoireClosing);
         framework.Update += Update;
     }
@@ -76,7 +90,10 @@ public sealed class WardrobeOwnership : IDisposable
         }
     }
     internal string PhysicalAvailability(uint itemId)=>_snapshot.Availability(itemId,false,Character!=0);
-    public string Availability(uint itemId) => _snapshot.Availability(itemId, Restrictions.Exempts(_sources.GetValueOrDefault(itemId,16)), Character != 0);
+    public string Availability(uint itemId) => _snapshot.Availability(itemId,
+        Restrictions.Exempts(_sources.GetValueOrDefault(itemId,16),_marketable.Contains(itemId),
+            _dutySources.GetValueOrDefault(itemId,[]),Character!=0 && _snapshot.CompletedDuties is {} completed?completed:EmptyDuties),Character != 0);
+    private static readonly HashSet<uint> EmptyDuties=[];
 
     private static unsafe HashSet<uint>? ReadContainers(InventoryType[] types)
     {
@@ -110,6 +127,7 @@ public sealed class WardrobeOwnership : IDisposable
             _dirty = false;
             _snapshot = new();
             _nextScan = 0;
+            _dutyCursor = 0;
             try
             {
                 if (character != 0)
@@ -134,6 +152,7 @@ public sealed class WardrobeOwnership : IDisposable
         if (character == 0 || now < _nextScan)
             return;
         _nextScan = now + 500;
+        RefreshCompletedDuties();
 
         var bags = ReadContainers(Bags);
         var armoury = ReadContainers(Armoury);
@@ -187,6 +206,25 @@ public sealed class WardrobeOwnership : IDisposable
     {
         var addon = _gui.GetAddonByName(name);
         return !addon.IsNull && addon.IsVisible && ((AtkUnitBase*)addon.Address)->IsReady;
+    }
+
+    private unsafe void RefreshCompletedDuties()
+    {
+        var ui=UIState.Instance();
+        if(ui==null || _duties.Length==0)return;
+        HashSet<uint>? updated=null;
+        // Bound native work per frame. Positive completion evidence is permanent and per character.
+        for(int count=0;count<Math.Min(32,_duties.Length);count++)
+        {
+            uint duty=_duties[_dutyCursor];
+            _dutyCursor=(_dutyCursor+1)%_duties.Length;
+            if(_snapshot.CompletedDuties?.Contains(duty)==true || !UIState.IsInstanceContentCompleted(duty))continue;
+            updated??=new(_snapshot.CompletedDuties??[]);
+            updated.Add(duty);
+        }
+        if(updated==null)return;
+        _snapshot=_snapshot with {CompletedDuties=updated};
+        _dirty=true;
     }
 
     private void OnArmoireClosing(AddonEvent type, AddonArgs args)

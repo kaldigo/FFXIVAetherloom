@@ -411,7 +411,13 @@ internal sealed partial class WardrobeLayout
             if(ImGui.Checkbox("Require ownership: "+label,ref required))wardrobe.SetRequireOwnership(key,required);
         }
         ImGui.Spacing();
-        ImGui.TextWrapped("If an item has several sources, any restricted source requires ownership. Unknown sources require ownership. A design's ownership bypass still overrides these checks.");
+        bool marketable=!wardrobe.RequireOwnership("Marketable");
+        if(ImGui.Checkbox("Allow marketable gear without ownership",ref marketable))wardrobe.SetRequireOwnership("Marketable",!marketable);
+        bool duties=!wardrobe.RequireOwnership("CompletedDuties");
+        if(ImGui.Checkbox("Allow gear from completed duties",ref duties))wardrobe.SetRequireOwnership("CompletedDuties",!duties);
+        ImGui.TextWrapped("These allowances work independently: marketable gear or gear awarded by a completed source duty can be used without owning it. Duty completion is saved per character. Only direct drops and their loot coffers qualify; token purchases and augmented versions are not inferred.");
+        ImGui.Spacing();
+        ImGui.TextWrapped("Without either allowance, overlapping sources follow the ownership restrictions above. Items with unknown sources still require ownership unless marketable. A design's ownership bypass still overrides these checks.");
         ImGui.TextDisabled("Changes are saved automatically and update the active outfit.");
         ImGui.Spacing();ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
         ImGui.TextUnformatted("Item exports");ImGui.Spacing();

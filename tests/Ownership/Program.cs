@@ -293,6 +293,19 @@ Demand(restrictions.With("PvP",false).Exempts(4) && !restrictions.With("PvP",fal
 Demand(!restrictions.With("Other",false).Exempts(16) && !restrictions.With("Other",false).Exempts(17) && !restrictions.Exempts(0) && !restrictions.Exempts(32),"Unknown acquisition sources remain restricted");
 var roundTrip=JObject.FromObject(restrictions.With("PvP",false).With("Store",true)).ToObject<WardrobeRestrictions>();
 Demand(roundTrip==new WardrobeRestrictions(true,false,false,true),"Restrictions persist independently of individual designs");
+var completedOnly=restrictions.With("CompletedDuties",false);
+var marketableOnly=restrictions.With("Marketable",false);
+var completedDuties=new HashSet<uint>{100};
+Demand(!restrictions.Exempts(8,true,[100],completedDuties),"New allowances default off");
+Demand(marketableOnly.Exempts(16,true,[],new HashSet<uint>()) && !marketableOnly.Exempts(16,false,[],new HashSet<uint>()),"Marketability is an independent allowance even with unknown acquisition sources");
+Demand(completedOnly.Exempts(8,false,[200,100],completedDuties) && !completedOnly.Exempts(8,false,[200],completedDuties),"Any completed exact source duty qualifies, without unlocking other difficulties");
+Demand(!completedOnly.Exempts(8,false,[],completedDuties) && !completedOnly.Exempts(8,false,[100],new HashSet<uint>()),"Unmapped items and another character's empty completion cache do not qualify");
+var cachedCompletion=JsonSerializer.Deserialize<OwnershipSnapshot>(JsonSerializer.Serialize(empty with {CompletedDuties=completedDuties}))!;
+Demand(cachedCompletion.CompletedDuties!.SetEquals(completedDuties) && legacy.CompletedDuties==null,"Completion cache survives sessions and legacy caches remain readable");
+Demand(JObject.FromObject(completedOnly.With("Marketable",false)).ToObject<WardrobeRestrictions>()==new WardrobeRestrictions(AllowMarketable:true,AllowCompletedDuties:true),"Both allowances survive settings serialization");
+using(var dutyCatalog=typeof(WardrobeRestrictions).Assembly.GetManifestResourceStream("Aetherloom.WardrobeDutySources.json")!)
+    Demand(WardrobeDutySources.Read(dutyCatalog).Count>1000,"Bundled duty catalog loads at startup");
+Console.WriteLine("Marketability, exact duty completion and persisted completion cache checks passed.");
 var restrictedPlan=(JObject)followPlan.DeepClone();restrictedPlan["BypassOwnership"]=false;
 var blockedPayload=WardrobeApplication.BuildPlan(new(),playerLook,restrictedPlan,["Body"],[],null,_=>false,new List<string>(),out _);
 Demand(WardrobeApplication.PlanRestoration(new JObject{["Body"]=3},blockedPayload,new(),playerLook,true,_=>new JObject{["ItemId"]=777,["Stain"]=2,["Stain2"]=4},[],out var unblockedTrack,out _,null,null,new HashSet<string>{"Body"})

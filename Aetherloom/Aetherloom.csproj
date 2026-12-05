@@ -16,5 +16,6 @@
     <EmbeddedResource Include="../assets/mark.png" LogicalName="Aetherloom.mark.png" />
     <EmbeddedResource Include="WardrobeExceptions.json" />
     <EmbeddedResource Include="WardrobeSources.json" />
+    <EmbeddedResource Include="WardrobeDutySources.json" />
   </ItemGroup>
 </Project>

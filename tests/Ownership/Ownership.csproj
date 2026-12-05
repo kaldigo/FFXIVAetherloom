@@ -20,6 +20,8 @@
     <Compile Include="../../Aetherloom/WardrobePlatePlan.cs" />
     <Compile Include="../../Aetherloom/WardrobeSlotActions.cs" />
     <Compile Include="../../Aetherloom/WardrobeRestrictions.cs" />
+    <Compile Include="../../Aetherloom/WardrobeDutySources.cs" />
+    <EmbeddedResource Include="../../Aetherloom/WardrobeDutySources.json" LogicalName="Aetherloom.WardrobeDutySources.json" />
     <Compile Include="../../Aetherloom/WardrobeExport.cs" />
     <Reference Include="Newtonsoft.Json">
       <HintPath Condition="Exists('$(DALAMUD_HOME)/Newtonsoft.Json.dll')">$(DALAMUD_HOME)/Newtonsoft.Json.dll</HintPath>

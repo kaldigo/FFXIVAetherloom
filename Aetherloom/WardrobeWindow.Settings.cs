@@ -11,7 +11,8 @@ internal sealed partial class WardrobeWindow
     {
         var settings=saved["OwnershipRestrictions"] as JObject;
         ownership.SetRestrictions(new(settings?.Value<bool?>("Store")??false,settings?.Value<bool?>("Events")??false,
-            settings?.Value<bool?>("PvP")??true,settings?.Value<bool?>("Other")??true));
+            settings?.Value<bool?>("PvP")??true,settings?.Value<bool?>("Other")??true,
+            settings?.Value<bool?>("AllowMarketable")??false,settings?.Value<bool?>("AllowCompletedDuties")??false));
     }
     public bool RequireOwnership(string source)=>ownership.Restrictions.Requires(source);
     public void SetRequireOwnership(string source,bool required)

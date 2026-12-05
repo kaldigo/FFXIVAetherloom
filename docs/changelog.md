@@ -1,1 +1,1 @@
-Add individual inns to the Inn assignment picker alongside All inns. A specific inn takes priority over All inns, then falls back through its hub, region and Anywhere. Group equivalent inn instances together and retain existing duplicate/conflict checks.
+Add optional ownership allowances for marketable gear and gear from completed source duties. Both default off. Persist duty completion per character and map direct drops and loot-coffer contents without inferring token purchases or augmented variants. Keep physical missing-gear exports unchanged.

@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 from tools.wardrobe_exceptions import generate
 from tools.wardrobe_sources import classify
+from tools.wardrobe_duties import classify_duties
 
 
 def download(url):
@@ -57,10 +58,12 @@ def refresh():
         releases.append({'items': items})
         result = generate(directory, supplemental=releases)
         sources = classify(directory, releases)
-        if not result:
+        duties = classify_duties(directory)
+        if not result or not duties:
             raise ValueError('Refusing to publish an empty exemption catalog.')
         (root / 'Aetherloom/WardrobeExceptions.json').write_text(json.dumps(result) + '\n', encoding='utf-8')
         (root / 'Aetherloom/WardrobeSources.json').write_text(json.dumps(sources, separators=(',', ':')) + '\n', encoding='utf-8')
+        (root / 'Aetherloom/WardrobeDutySources.json').write_text(json.dumps(duties, separators=(',', ':')) + '\n', encoding='utf-8')
         print(f'Generated {len(result)} exceptions; game {game_commit}, extracts {extract_commit}, {len(items)} current store items.')
 
 

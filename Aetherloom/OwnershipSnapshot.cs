@@ -5,7 +5,8 @@ internal sealed record OwnershipSnapshot(
     HashSet<uint>? Armoire = null,
     HashSet<uint>? Bags = null,
     HashSet<uint>? Armoury = null,
-    HashSet<uint>? Equipped = null)
+    HashSet<uint>? Equipped = null,
+    HashSet<uint>? CompletedDuties = null)
 {
     internal OwnershipSnapshot RefreshArmoire(bool windowReady, Func<HashSet<uint>?> readLoadedContents)
     {
