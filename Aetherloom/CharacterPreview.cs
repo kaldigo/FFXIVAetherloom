@@ -22,10 +22,15 @@ internal sealed unsafe class CharacterPreview : IDisposable
     // The eighth portrait target is shared with the game's party portraits.
     private const uint Slot = 7;
     private const int ActorIndex = 440 + (int)Slot;
+    private PreviewActorLease? actorLease;
     internal Func<int,JObject,string>? ConfigureResources;
+    internal Func<int,nint,string>? InspectResources;
+    private nint inspectedModel;
     internal Action? ReleaseResources;
     private long resourcesRetry;
     private string? resourceError;
+    private bool resourcesReady;
+    private readonly ISigScanner scanner;
     private readonly IFramework framework;
     private readonly IGameGui gameGui;
     private readonly ICondition conditions;
@@ -73,9 +78,10 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private string status = "";
     private (uint State, bool BaseLoaded, string Stage)? lastProgress;
 
-    public CharacterPreview(IFramework framework, IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, IPluginLog log, IDataManager data,ITextureProvider textures)
+    public CharacterPreview(IFramework framework, IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, IPluginLog log, IDataManager data,ITextureProvider textures,ISigScanner scanner)
     {
         (this.framework, this.gameGui, this.conditions, this.objects, this.addons) = (framework, gameGui, conditions, objects, addons);
+        this.scanner=scanner;
         this.log = log;
         this.data = data;
         this.textures=textures;
@@ -197,17 +203,24 @@ internal sealed unsafe class CharacterPreview : IDisposable
             }
         }
 
+        if(actorLease==null || !actorLease.Matches(view))
+        {Stop("The native preview character changed ownership; the preview was released.");return;}
         if(view->GetCharacter()!=null && now>=resourcesRetry && desired!=null && ConfigureResources is {} configure)
         {
             int actualActor=view->GetCharacter()->ObjectIndex;
-            string error=actualActor!=ActorIndex?$"Unexpected preview actor index {actualActor}; expected {ActorIndex}.":configure(actualActor,desired);
+            string error=configure(actualActor,desired);
             if(error!=resourceError)
             {
-                log.Debug("Preview collection setup for actor {Actor}: {Result}",actualActor,error.Length==0?"configured":error);
+                if(error.Length==0)log.Information("Preview collection configured for actor {Actor}.",actualActor);
+                else log.Warning("Preview collection setup for actor {Actor}: {Error}",actualActor,error);
                 resourceError=error;
             }
+            resourcesReady=error.Length==0;
             resourcesRetry=now+1500;
         }
+        // Bind before the first model load; never silently construct an unmodded
+        // model while temporary override setup is still pending or has failed.
+        if(!resourcesReady && ConfigureResources!=null){status=resourceError??"Preparing preview collection.";return;}
         var native = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
         if (native != null) view->Render(native->FrameCounter);
         var stage = "Waiting for the native character renderer.";
@@ -216,6 +229,11 @@ internal sealed unsafe class CharacterPreview : IDisposable
             UpdateBackground();
             var character = view->GetCharacter();
             var hasModel = character != null && character->GetCharacterBase() != null;
+            if(hasModel && character->IsReadyToDraw() && (nint)character->GetCharacterBase()!=inspectedModel && InspectResources is {} inspect)
+            {
+                inspectedModel=(nint)character->GetCharacterBase();
+                log.Information("Preview rendered-model binding: {Binding}",inspect(character->ObjectIndex,inspectedModel));
+            }
             if ((!cameraReady || resetCamera) && view->Camera != null && hasModel)
             {
                 view->ResetPositions();
@@ -319,8 +337,13 @@ internal sealed unsafe class CharacterPreview : IDisposable
         view=memory->Ctor();
         loadedModel=model;view->ModelData=model;
         view->Initialize(null,Slot,0);
+        actorLease=new(scanner);
+        if(!actorLease.Attach(view,(Character*)actor,out var error)){Stop(error);return false;}
+        view->SetModelData(&model);
         view->FreeCompanyCrestBitfield=crests;
-        resourcesRetry=0;resourceError=null;
+        inspectedModel=0;
+        log.Information("Preview owns client character {Actor}; render target remains {Target}.",actorLease.ActorIndex,Slot);
+        resourcesRetry=0;resourceError=null;resourcesReady=false;
         player=actor;lastImageOrStart=Environment.TickCount64;lastProgress=null;firstFrame=true;
         return true;
     }
@@ -447,6 +470,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
         view->Release();
         view->Dtor(1);
         view = null;
+        actorLease?.Dispose();actorLease=null;
     }
 
     public void Dispose()

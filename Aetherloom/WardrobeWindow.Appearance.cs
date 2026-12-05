@@ -130,12 +130,62 @@ internal sealed partial class WardrobeWindow
         if(success)appliedFormPlan=(JObject)plan.DeepClone();
         return success;
     }
-    internal void CloseForm(){appliedFormPlan=null;form?.Release("Aetherloom.Live");form?.Release("Aetherloom.Preview");}
+    internal void CloseForm(){appliedFormPlan=null;form?.Release("Aetherloom.Live");ReleasePreviewResources();}
+    private int previewBindingActor=-1;
+    private nint previewBindingAddress;
+    private string previewBindingName="";
+    private bool? previewParent;
     private string ConfigurePreviewForm(int actor,JObject outfit)
     {
-        form??=new(plugin);
-        form.Apply("Aetherloom.Preview",actor,outfit["Aetherform"] as JObject??new(),outfit["GearSettings"] as JObject??new(),out var error);
-        return error;
+        try
+        {
+            if(actor is <200 or >=440 || objects[actor] is not {} obj || !obj.Name.TextValue.StartsWith("Aetherloom Preview",StringComparison.Ordinal))
+                return "Refusing to bind an unowned or portrait-only preview actor.";
+            var state=outfit["Aetherform"] as JObject??new();var gear=outfit["GearSettings"] as JObject??new();
+            bool direct=!state.Properties().Any(p=>p.Name!="$race") && !gear.Properties().Any(p=>p.Value is JObject {Count:>0});
+            var parentEndpoint=plugin.GetIpcSubscriber<int,int,int>("Penumbra.SetCutsceneParentIndex.V5");
+            if(!parentEndpoint.HasFunction)return direct?"":"Penumbra is required for preview-only Aetherform settings.";
+            if(previewParent!=direct || previewBindingActor!=actor || previewBindingAddress!=obj.Address)
+            {
+                form?.Release("Aetherloom.Preview");
+                int code=parentEndpoint.InvokeFunc(actor,direct?0:-1);
+                if(code is not (0 or 1))return "Penumbra preview parent binding failed (code "+code+").";
+                previewBindingActor=actor;previewBindingAddress=obj.Address;previewBindingName=obj.Name.TextValue;previewParent=direct;
+            }
+            if(direct)
+            {
+                var source=plugin.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(0);
+                var target=plugin.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(actor);
+                return source.Item1 && target.Item1 && source.Item3.Item1==target.Item3.Item1?"":"The preview has not inherited your character's Penumbra collection.";
+            }
+            form??=new(plugin);
+            form.Apply("Aetherloom.Preview",actor,state,gear,out var error);return error;
+        }
+        catch(Dalamud.Plugin.Ipc.Exceptions.IpcError ex){return "Penumbra preview binding unavailable: "+ex.Message;}
+    }
+    private void ReleasePreviewResources()
+    {
+        form?.Release("Aetherloom.Preview");
+        try
+        {
+            if(previewBindingActor>=200 && objects[previewBindingActor] is {} obj && obj.Address==previewBindingAddress && obj.Name.TextValue==previewBindingName)
+            {
+                var endpoint=plugin.GetIpcSubscriber<int,int,int>("Penumbra.SetCutsceneParentIndex.V5");
+                if(endpoint.HasFunction)endpoint.InvokeFunc(previewBindingActor,-1);
+            }
+        }
+        catch(Dalamud.Plugin.Ipc.Exceptions.IpcError){ }
+        previewBindingActor=-1;previewBindingAddress=0;previewBindingName="";previewParent=null;
+    }
+    private string InspectPreviewResources(int actor,nint model)
+    {
+        try
+        {
+            var expected=plugin.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(actor);
+            var actual=plugin.GetIpcSubscriber<nint,(nint,(Guid,string))>("Penumbra.GetDrawObjectInfo.V5").InvokeFunc(model);
+            return $"actor {actor}, expected collection {expected.Item3.Item1}, rendered collection {actual.Item2.Item1}, match={expected.Item1&&expected.Item3.Item1==actual.Item2.Item1}";
+        }
+        catch(Dalamud.Plugin.Ipc.Exceptions.IpcError ex){return ex.Message;}
     }
     public void ResetCharacter(){_=RevertAll();projection=null;}
     public void PreviewGear(string slot,uint item,IReadOnlyDictionary<string,string>? options)

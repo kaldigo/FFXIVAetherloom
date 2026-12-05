@@ -87,7 +87,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
             foreach(var token in starred)if(Guid.TryParse(token.ToString(),out var id))favourites.Add(id);
         layout=new(this);
         preview.ConfigureResources=ConfigurePreviewForm;
-        preview.ReleaseResources=()=>form?.Release("Aetherloom.Preview");
+        preview.ReleaseResources=ReleasePreviewResources;
+        preview.InspectResources=InspectPreviewResources;
         if(LocalReady)
         {
             var candidate=(JObject)saved.DeepClone();
@@ -101,7 +102,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public override void PreDraw()=>WindowShell.PushHostStyle();
     public override void PostDraw()=>WindowShell.PopHostStyle();
     public override void OnOpen(){ projection=null;Refresh(); preview.Start(); }
-    public override void OnClose(){preview.Close();form?.Release("Aetherloom.Preview");EndGearPreview();}
+    public override void OnClose(){preview.Close();ReleasePreviewResources();EndGearPreview();}
     public override void Draw()
     {
         if(Environment.TickCount64>=nextRefresh)Refresh();
