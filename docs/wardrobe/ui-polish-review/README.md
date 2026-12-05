@@ -1,6 +1,8 @@
 # Aetherloom UI polish review
 
-[Open the searchable before/after gallery](index.html)
+[Compare the three recent mockups against the current UI](mockup-comparison.html) · [Element-by-element audit](mockup-audit.md)
+
+[Open the implementation-history before/after gallery](index.html)
 
 38 views at 1568 × 1000. Images show real controls with static illustrative character/item art and fixture data; native refits still need in-game verification. Before: Aetherloom `e569fdc`, Aetherglass `d444043`. Both use identical gallery data/stimulus hooks.
 
