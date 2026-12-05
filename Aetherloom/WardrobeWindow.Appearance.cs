@@ -130,7 +130,8 @@ internal sealed partial class WardrobeWindow
         if(success)appliedFormPlan=(JObject)plan.DeepClone();
         return success;
     }
-    internal void CloseForm(){appliedFormPlan=null;form?.Release("Aetherloom.Live");ReleasePreviewResources();}
+    private void ReleaseLiveForm(){appliedFormPlan=null;form?.Release("Aetherloom.Live");}
+    internal void CloseForm(){ReleaseLiveForm();ReleasePreviewResources();}
     private int previewBindingActor=-1;
     private nint previewBindingAddress;
     private string previewBindingName="";

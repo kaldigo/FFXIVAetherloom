@@ -9,6 +9,8 @@ internal static class WardrobeCrests
     {
         byte bit=Bit(slot);return (byte)(visible?flags|bit:flags&~bit);
     }
+    internal static uint HumanFlags(uint flags,byte crests)=>(flags&~3u)|(uint)((crests>>1)&3);
+    internal static uint ShieldFlags(uint flags,byte crests)=>(flags&~1u)|(uint)(crests&1);
     internal static Dictionary<string,string> RefitOptions(IReadOnlyDictionary<string,string> options)
         =>options.Where(p=>p.Key!=Option).ToDictionary(p=>p.Key,p=>p.Value);
 }

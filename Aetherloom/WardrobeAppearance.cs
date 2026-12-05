@@ -27,6 +27,9 @@ internal static class WardrobeAppearance
         if(assignments && WardrobeAssignment.Winner(WardrobeAssignment.Rules(character),places,jobs,exists) is {} winner)return winner.Design;
         return Id(character["SelectedAppearance"]) is {} selected && exists(selected)?selected:null;
     }
+    internal static bool AssignedAppearance(JObject? outfit,JObject character,bool assignments,IEnumerable<string> places,
+        IEnumerable<string> jobs,Func<Guid,bool> exists)
+        => assignments && (Id(outfit?["BaseDesign"])!=null || WardrobeAssignment.Winner(WardrobeAssignment.Rules(character),places,jobs,exists)!=null);
     internal static JObject Compose(JObject? preset,JObject outfit)
     {
         var look=WardrobeBase.Compose(preset?["Customize"] as JObject,new());

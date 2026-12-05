@@ -1,4 +1,5 @@
 using System.Numerics;
+using Dalamud.Plugin;
 using AetherglassUI;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Addon.Lifecycle;
@@ -23,6 +24,8 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private const uint Slot = 7;
     private const int ActorIndex = 440 + (int)Slot;
     private PreviewActorLease? actorLease;
+    private PreviewModelGuard? modelGuard;
+    private readonly IDalamudPluginInterface plugin;
     internal Func<int,JObject,string>? ConfigureResources;
     internal Func<int,nint,string>? InspectResources;
     private nint inspectedModel;
@@ -78,9 +81,10 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private string status = "";
     private (uint State, bool BaseLoaded, string Stage)? lastProgress;
 
-    public CharacterPreview(IFramework framework, IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, IPluginLog log, IDataManager data,ITextureProvider textures,ISigScanner scanner)
+    public CharacterPreview(IFramework framework, IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, IPluginLog log, IDataManager data,ITextureProvider textures,ISigScanner scanner,IDalamudPluginInterface plugin)
     {
         (this.framework, this.gameGui, this.conditions, this.objects, this.addons) = (framework, gameGui, conditions, objects, addons);
+        this.plugin=plugin;
         this.scanner=scanner;
         this.log = log;
         this.data = data;
@@ -185,7 +189,8 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 if(view==null || view->FreeCompanyCrestBitfield!=crests || !SameModel(ref model,ref loadedModel)
                     || !JToken.DeepEquals(desired?["Aetherform"],loadedDesign?["Aetherform"])
                     || !JToken.DeepEquals(desired?["GearSettings"],loadedDesign?["GearSettings"])
-                    || !JToken.DeepEquals(desired?["ResourceRevision"],loadedDesign?["ResourceRevision"]))
+                    || !JToken.DeepEquals(desired?["ResourceRevision"],loadedDesign?["ResourceRevision"])
+                    || !JToken.DeepEquals(desired?["LiveRevision"],loadedDesign?["LiveRevision"]))
                 {
                     if(view!=null)
                     {
@@ -229,10 +234,31 @@ internal sealed unsafe class CharacterPreview : IDisposable
             UpdateBackground();
             var character = view->GetCharacter();
             var hasModel = character != null && character->GetCharacterBase() != null;
+            if(hasModel && character->GetCharacterBase()->GetModelType()==CharacterBase.ModelType.Human)
+            {
+                // Apply design flags on the preview model, independent of the
+                // player's Glamourer meta state and native view reload timing.
+                var human=(Human*)character->GetCharacterBase();
+                human->SlotFreeCompanyCrestBitfield=WardrobeCrests.HumanFlags(human->SlotFreeCompanyCrestBitfield,view->FreeCompanyCrestBitfield);
+                var shield=character->DrawData.Weapon(DrawDataContainer.WeaponSlot.OffHand).DrawData.DrawObject;
+                if(shield!=null && shield->Object.GetObjectType()==FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase
+                    && ((CharacterBase*)shield)->GetModelType()==CharacterBase.ModelType.Weapon)
+                {
+                    var weapon=(Weapon*)shield;
+                    weapon->SlotFreeCompanyCrestBitfield=WardrobeCrests.ShieldFlags(weapon->SlotFreeCompanyCrestBitfield,view->FreeCompanyCrestBitfield);
+                }
+            }
             if(hasModel && character->IsReadyToDraw() && (nint)character->GetCharacterBase()!=inspectedModel && InspectResources is {} inspect)
             {
                 inspectedModel=(nint)character->GetCharacterBase();
                 log.Information("Preview rendered-model binding: {Binding}",inspect(character->ObjectIndex,inspectedModel));
+                if(character->GetCharacterBase()->GetModelType()==CharacterBase.ModelType.Human)
+                {
+                    var rendered=(Human*)character->GetCharacterBase();
+                    log.Information("Preview model: race {Race}/{ExpectedRace}, body {Body}/{ExpectedBody}, crest flags {Flags}, crest texture available {Texture}.",
+                        rendered->Customize.Race,loadedModel.CustomizeData.Race,rendered->EquipmentModels[1].Id,loadedModel.EquipmentModelIds[1].Id,
+                        rendered->SlotFreeCompanyCrestBitfield,rendered->FreeCompanyCrest!=null);
+                }
             }
             if ((!cameraReady || resetCamera) && view->Camera != null && hasModel)
             {
@@ -299,8 +325,8 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private static CharaViewModelData ReadBaseline(Character* source)
     {
         CharaViewModelData result=default;
-        result.FreeCompanyCrestData=source->DrawData.FreeCompanyCrestData;
         result.CopyFromCharacter(source);
+        result.FreeCompanyCrestData=source->DrawData.FreeCompanyCrestData;
         var draw=source->GetCharacterBase();
         if(draw->GetModelType()!=CharacterBase.ModelType.Human)return result;
         var human=(Human*)draw;
@@ -340,6 +366,10 @@ internal sealed unsafe class CharacterPreview : IDisposable
         actorLease=new(scanner);
         if(!actorLease.Attach(view,(Character*)actor,out var error)){Stop(error);return false;}
         view->SetModelData(&model);
+        actorLease.Character->DrawData.FreeCompanyCrestData=model.FreeCompanyCrestData;
+        actorLease.Character->DrawData.FreeCompanyCrestBitfield=crests;
+        try{modelGuard=new(plugin,address=>actorLease!=null && (nint)actorLease.Character==address && actorLease.Matches(view),()=>loadedModel,log);}
+        catch(Exception ex){log.Warning(ex,"Could not protect the preview model from live appearance changes");Stop("Preview appearance isolation is unavailable: "+ex.Message);return false;}
         view->FreeCompanyCrestBitfield=crests;
         inspectedModel=0;
         log.Information("Preview owns client character {Actor}; render target remains {Target}.",actorLease.ActorIndex,Slot);
@@ -467,6 +497,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
         cameraReady = false;
         appliedPose=null;
         RestoreBackground();
+        modelGuard?.Dispose();modelGuard=null;
         view->Release();
         view->Dtor(1);
         view = null;

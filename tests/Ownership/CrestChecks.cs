@@ -8,6 +8,9 @@ internal static class CrestChecks
         void Check(bool value,string message){if(!value)throw new Exception(message);}
         Check(WardrobeCrests.Set(1,"Head",true)==3 && WardrobeCrests.Set(7,"OffHand/2",false)==6
             && WardrobeCrests.Set(7,"Body",false)==3 && WardrobeCrests.Set(3,"Hands",true)==3,"Crest changes touched unrelated or unsupported native flags.");
+        Check(WardrobeCrests.HumanFlags(0xff,4)==0xfe && WardrobeCrests.HumanFlags(0xfc,2)==0xfd
+            && WardrobeCrests.ShieldFlags(0xfe,1)==0xff && WardrobeCrests.ShieldFlags(0xff,6)==0xfe,
+            "Preview crest flags confused DrawData shield/head/body bits with model slot bits.");
         var options=new Dictionary<string,string>{{WardrobeCrests.Option,"true"},{"refit:shape","false"}};
         var refits=WardrobeCrests.RefitOptions(options);
         Check(refits.Count==1 && refits["refit:shape"]=="false" && options.Count==2,"Native emblem settings leaked to Aetherform or mutated the pending edit.");

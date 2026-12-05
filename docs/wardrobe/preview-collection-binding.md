@@ -17,3 +17,13 @@ Close, zoning, party-portrait suspension and unload release resources before the
 - Preview body/refit overrides. Confirm a different temporary collection matches the model, the live player and assigned collection remain unchanged, and closing removes the temporary context.
 - Close/reopen, zone, open party portraits, reload plugins; confirm the exact owned client character and temporary resources are released.
 - If Penumbra is absent, ordinary vanilla preview remains available. Overrides require Penumbra.
+
+## Appearance transitions (.77)
+
+Glamourer uses Penumbra's cutscene parent to identify actors. Linking the preview to the player for collection lookup also exposes the preview model to the player's Glamourer state. Aetherloom now subscribes to the public `Penumbra.CreatingCharacterBase.V5` event through the legacy API dispatcher, which runs after the current Glamourer adapter and restores the prepared customization/equipment buffers for its exact owned actor. No buffers for other actors or nonhumanoid models are changed. The listener is unsubscribed before releasing that actor. Event order was checked against the current primary Penumbra/Glamourer sources; rendered-model logs verify the native result.
+
+Successful live application and Reset increment the preview projection revision. This forces an actor/resource rebuild even when its selected appearance has the same model values, retaining the existing camera and previous image. Reset releases the live Aetherform context first; the preview context remains owned by the renderer until that rebuild captures its image and releases the old actor. This prevents Reset from removing resources underneath a model that is still displayed.
+
+The clone receives its own DrawData crest data and flags, and rendered head/body/shield crest bits are projected from the selected design. Model diagnostics report target versus rendered race/body and crest texture availability.
+
+Apply a preset while Assignments has only outfit rules: the mode must remain Assignments. A matching appearance rule or outfit-linked base still requires manual replacement. Reset continues to switch to Manual.

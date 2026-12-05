@@ -15,7 +15,10 @@ internal sealed partial class WardrobeWindow
     {
         if(AppearanceMode)
         {
-            AppearanceCharacter["SelectedAppearance"]=Selected.ToString();AssignmentMode=false;ModeRevision++;projection=null;Write();
+            var active=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"]) is {} activeId?Plans[activeId.ToString()] as JObject:null;
+            bool assignedAppearance=WardrobeAppearance.AssignedAppearance(active,AppearanceCharacter,AssignmentMode,
+                locations.Current(client.TerritoryType,client.MapId),objects.LocalPlayer is {} actor?locations.JobChain(actor.ClassJob.RowId):[],IsAppearance);
+            AppearanceCharacter["SelectedAppearance"]=Selected.ToString();if(assignedAppearance)AssignmentMode=false;ModeRevision++;projection=null;Write();
             var outfit=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"])??Guid.Empty;
             if(!ApplyDesignToCharacter(outfit,out var error,true))Message=error;
         }
@@ -105,6 +108,7 @@ internal sealed partial class WardrobeWindow
             }
             if(changed)Write();
             equipmentCharacter=ownership.Character;followedEquipment=EquipmentSignature(equipped);pendingEquipment=null;
+            InvalidateLivePreview();
             result=skipped.Count==0?"Design applied.":"Skipped for ownership: "+string.Join(", ",skipped.Select(key=>Labels.GetValueOrDefault(key,key)))+".";
             return true;
         }

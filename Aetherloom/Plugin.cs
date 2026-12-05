@@ -24,7 +24,7 @@ public sealed class Plugin : IDalamudPlugin
         this.plugin = plugin;
         this.commands = commands;
         ownership = new(framework, player, client, plugin, data, log, gameGui, addons);
-        preview = new(framework, gameGui, conditions, objects, addons, log, data, textures, scanner);
+        preview = new(framework, gameGui, conditions, objects, addons, log, data, textures, scanner, plugin);
         plates = new(framework, gameGui, data, log);
         window = new(plugin, data, ownership, preview, textures, objects, plates, chat, client);
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.DesignItemEndpoint).RegisterFunc(window.GetDesignItemIds);

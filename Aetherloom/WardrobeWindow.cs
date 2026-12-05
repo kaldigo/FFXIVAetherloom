@@ -654,6 +654,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         }
     }
     public void PreviewWeapon(string key){previewHand=key;projection=null;}
+    private long liveRevision;
+    private void InvalidateLivePreview(){liveRevision++;projection=null;}
     private void PrepareProjection()
     {
         if(previewCharacter!=ownership.Character){previewCharacter=ownership.Character;projection=null;}
@@ -661,6 +663,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         {
             projectionError=null;
             projection=(JObject)design.DeepClone();
+            projection["LiveRevision"]=liveRevision;
             try
             {
                 bool found=ReadBase(design,out var baseLook,out var error);

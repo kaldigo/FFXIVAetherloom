@@ -444,6 +444,10 @@ Demand(new WardrobeGearFilter(Job:"role:Ranged",Source:"Raids|Crafting").Matches
 Demand(!new WardrobeGearFilter(Job:"PLD").Matches(filterItem,"Inventory") && !new WardrobeGearFilter(MaxItemLevel:270).Matches(filterItem,"Inventory"),"Gear filtering rejects incompatible job and item level");
 Demand(!new WardrobeGearFilter().Matches(filterItem,"Source exemption") && new WardrobeGearFilter(Availability:"Allowed").Matches(filterItem,"Source exemption"),"Owned and allowed gear remain distinct");
 Demand(!new WardrobeGearFilter(WearableOnly:true).Matches(filterItem with{Wearable=false},"Equipped"),"Wearability filtering respects race/gender restrictions");
+Demand(!WardrobeAppearance.AssignedAppearance(noBase,new JObject{["SelectedAppearance"]=manualAppearance.ToString()},true,["any"],["any"],appearanceIds.Contains),"Applying a fallback appearance preserves outfit assignment mode");
+Demand(WardrobeAppearance.AssignedAppearance(withBase,new(),true,["any"],["any"],appearanceIds.Contains),"An outfit-linked appearance requires manual replacement");
+Demand(WardrobeAppearance.AssignedAppearance(noBase,appearanceCharacter,true,["inn","region:22","any"],["job:21","any"],appearanceIds.Contains),"A matching assigned appearance requires manual replacement");
+Demand(!WardrobeAppearance.AssignedAppearance(withBase,appearanceCharacter,false,["inn","any"],["job:21","any"],appearanceIds.Contains),"Manual appearance application remains manual");
 Console.WriteLine("Appearance priority, restart persistence, setting composition and expanded gear filters passed.");
 var legacyAppearanceId=Guid.NewGuid();var legacyOutfitId=Guid.NewGuid();var secondOutfit=Guid.NewGuid();
 var legacyAppearance=JObject.Parse("""{"Name":"Existing base","Customize":{"Race":{"Value":4,"Apply":true},"Clan":{"Value":7,"Apply":true}},"Equipment":{"Body":{"ItemId":999}}}""");
