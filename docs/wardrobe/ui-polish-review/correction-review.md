@@ -52,7 +52,7 @@ The final captures use 1568 × 1000 for Appearance and the browser, and 1586 × 
 | --- | --- |
 | Title and favourite | Large title with an unboxed favourite action. |
 | Ownership bypass | Right-side label and switch retained; per-design behaviour unchanged. |
-| Weapon/job badge | Separate teal badges with actual game job icons and job abbreviations. Multiple main hands produce distinct job badges; duplicates are omitted. |
+| Weapon/job badge | One compact badge with the game's unframed job glyphs and job abbreviations. Multiple jobs stay grouped; duplicates are omitted. |
 | Tag chips | Separate metadata chips; overflow count preserved rather than discarding additional tags. |
 | Base appearance card | Compact card with label/dropdown row and helper/current-context row; narrow mode stacks context. |
 | Hair & face disclosure | Outlined disclosure with leading chevron, explanatory text and trailing affordance at full width. |
@@ -108,3 +108,7 @@ The final captures use 1568 × 1000 for Appearance and the browser, and 1586 × 
 The preset favourite action was omitted during the visual pass and is restored. Copy to glamour plate was present only on Gear/Accessories; it is now visible on all five wardrobe tabs. The existing availability gate and native copy implementation are unchanged. The assignment badge clips to its allocated width and exposes full text on hover.
 
 Actual ImGui click checks pass for plate copying from Gear, Accessories, Appearance, Details and Assignments, plus preset favourites. Narrow checks pass for both actions at 1000 × 760. The fixture verifies callback access, not a native plate write.
+
+## Job icon correction
+
+The initial game-icon change picked framed `62100` icons and split jobs into separate badges. That visual choice was rejected. The header now uses the game's transparent, unframed `62000 + ClassJob.RowId` glyph set at 18 logical pixels. Jobs remain together in one compact read-only badge. Single- and multi-job renders and a 1000 × 760 constrained render were inspected.

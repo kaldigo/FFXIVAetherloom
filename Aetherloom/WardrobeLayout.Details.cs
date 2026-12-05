@@ -179,9 +179,8 @@ internal sealed partial class WardrobeLayout
         var jobs=wardrobe.Slots(false).Where(slot=>slot.Key.StartsWith("MainHand") && slot.Item.Id!=0)
             .SelectMany(slot=>slot.Item.Jobs.Split(['/',',','|'],StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries))
             .Select(job=>WardrobeMetadata.JobAliases.GetValueOrDefault(job,job)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        for(int i=0;i<jobs.Length;i++){
-            if(i>0 && ImGui.GetContentRegionAvail().X<90*S){WorkspacePanels.Badge("+"+(jobs.Length-i),accent:true);if(ImGui.IsItemHovered())ImGui.SetTooltip(string.Join(" / ",jobs.Skip(i)));ImGui.SameLine(0,12*S);break;}
-            WorkspacePanels.Badge(jobs[i],accent:true,icon:wardrobe.JobIcon(jobs[i]));ImGui.SameLine(0,12*S);
+        if(jobs.Length>0){
+            WorkspacePanels.IconLabelBadge(jobs.Select(job=>(job,wardrobe.JobIcon(job))).ToArray(),Math.Max(1,ImGui.GetContentRegionAvail().X-60*S));ImGui.SameLine(0,12*S);
         }
         var chips=WardrobeMetadata.Categories.SelectMany(g=>tags.Where(t=>t.Group==g).Select(t=>t.Value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();int shown=0;
         foreach(var chip in chips){if(ImGui.GetContentRegionAvail().X<ImGui.CalcTextSize(chip).X+75*S)break;WorkspacePanels.Badge(chip);shown++;if(shown<chips.Length)ImGui.SameLine(0,10*S);}

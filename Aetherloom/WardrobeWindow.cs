@@ -458,7 +458,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     {
         jobIcons??=data.GetExcelSheet<ClassJob>(Dalamud.Game.ClientLanguage.English)
             .Where(job=>job.RowId>0 && job.Abbreviation.ExtractText().Length>0)
-            .ToDictionary(job=>job.Abbreviation.ExtractText(),job=>62100u+job.RowId,StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(job=>job.Abbreviation.ExtractText(),job=>62000u+job.RowId,StringComparer.OrdinalIgnoreCase);
         return jobIcons.TryGetValue(abbreviation,out var icon)?Icon(icon):null;
     }
     public Picture? Icon(uint icon)=>icon!=0 && textures.GetFromGameIcon(new GameIconLookup(icon)).TryGetWrap(out var wrap,out _)?new Picture(wrap.Handle):null;
