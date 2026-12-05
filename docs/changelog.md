@@ -1,1 +1,3 @@
 Use game-defined appearance controls and race-specific labels, including tail/ear length, face-specific feature thumbnails, checkboxes and unlabeled discrete facial-shape choices. Keep the original tree assignment dot and show job pips without base classes. Repair preview resource retries and renew temporary Aetherform preview contexts; pair with Aetherform testing 0.4.0.61 for the character-assigned Penumbra collection, compatible existing refits, cleanup recovery and diagnostics. Preserve compact UI sizing, independent folder trees, assignments and plate copy. Native previews require in-game testing.
+
+Expose the items used by favourite wardrobe designs through the dedicated favourites IPC endpoint for Steward.

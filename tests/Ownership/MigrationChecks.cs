@@ -33,6 +33,9 @@ internal static class MigrationChecks
         foreach(var key in new[]{"FavouriteDesigns","Assignments","AssignmentMode"})
             Check(JToken.DeepEquals(original[key],result[key]),key);
         Check(WardrobeStore.ItemIds(plans,Slots,id=>id!=400).SequenceEqual(new uint[]{100,200,300}),"Steward items");
+        Check(WardrobeStore.ItemIds(plans,Slots,_=>true,new HashSet<Guid>{stored,Guid.NewGuid()}).SequenceEqual(new uint[]{100,200}),
+            "Favourite references include alternate weapons and ignore unstarred or deleted designs");
+        Check(WardrobeStore.ItemIds(plans,Slots,_=>true,new HashSet<Guid>()).Length==0,"An empty favourites list exports no items");
         WardrobeStore.ChangeFolder(result,"[AL] A","","New");
         WardrobeStore.ChangeFolder(result,"[AL] New","",null);
         Check((string?)plans[stored.ToString()]!["Folder"]=="[AL] B" && result["Folders"]!.Values<string>().Contains("[AL] Empty"),"folder promotion");
