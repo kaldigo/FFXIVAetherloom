@@ -26,6 +26,7 @@ internal interface IWardrobe
     string AetherformStatus=>"Aetherform integration is unavailable.";
     IEnumerable<WardrobeSetting> AppearanceSettings(bool shape)=>[];
     IEnumerable<WardrobeSetting> GearSettings(uint item)=>[];
+    bool? GearCrest(string slot,uint item)=>null;
     IReadOnlyDictionary<string,string> SavedGearSettings(uint item)=>new Dictionary<string,string>();
     void SetFormSetting(string key,string value){}
     void SetFormOverride(string key,bool applied){}

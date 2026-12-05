@@ -1,4 +1,5 @@
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using Newtonsoft.Json.Linq;
 
 namespace Aetherloom;
@@ -17,7 +18,7 @@ internal sealed partial class WardrobeWindow
 
     private string? followedEquipment, pendingEquipment;
     private ulong equipmentCharacter;
-    private JObject[]? ReadEquipped()
+    private unsafe JObject[]? ReadEquipped()
     {
         var slots=new JObject[WardrobeApplication.EquippedSlots.Length];
         for(int i=0;i<slots.Length;i++)
@@ -26,13 +27,19 @@ internal sealed partial class WardrobeWindow
             if(Equipped(i) is not {} item)return null;
             slots[i]=item;
         }
+        if(objects.LocalPlayer is {} player)
+        {
+            byte flags=((Character*)player.Address)->DrawData.FreeCompanyCrestBitfield;
+            for(int i=0;i<slots.Length;i++)
+                if(WardrobeCrests.Bit(WardrobeApplication.EquippedSlots[i]) is >0 and var bit)slots[i]["Crest"]=(flags&bit)!=0;
+        }
         var main=slots[0].Value<uint>("ItemId");
         if(data.GetExcelSheet<Lumina.Excel.Sheets.Item>().TryGetRow(main,out var weapon))
             slots[1]=WardrobeWeapons.EffectiveOffHand(slots[0],slots[1],weapon.ItemUICategory.RowId,weapon.ModelSub!=0);
         return slots;
     }
     private static string EquipmentSignature(JObject[] items)
-        =>string.Join(";",items.Select(item=>$"{item.Value<bool>("Worn")}:{item.Value<uint>("ItemId")}:{item.Value<byte>("Stain")}:{item.Value<byte>("Stain2")}"));
+        =>string.Join(";",items.Select(item=>$"{item.Value<bool>("Worn")}:{item.Value<uint>("ItemId")}:{item.Value<byte>("Stain")}:{item.Value<byte>("Stain2")}:{item.Value<bool>("Crest")}"));
     internal bool FollowEquippedSlots(out string result)
     {
         result="";

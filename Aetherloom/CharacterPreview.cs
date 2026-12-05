@@ -39,6 +39,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private IDalamudTextureWrap? still;
     private int width,height;
     private CharaViewModelData baseline,loadedModel;
+    private byte baselineCrests;
     private long nextBaselineCheck;
     private bool firstFrame;
     private readonly List<(Vector2 Rotate,Vector2 Pan,float Zoom)> cameraMoves=[];
@@ -157,8 +158,9 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 return;
             }
             var current=ReadBaseline(source);
+            byte actualCrests=source->DrawData.FreeCompanyCrestBitfield;
             nextBaselineCheck=now+250;
-            if(view==null || changed || !SameModel(ref current,ref baseline) || copying!=null)
+            if(view==null || changed || !SameModel(ref current,ref baseline) || actualCrests!=baselineCrests || copying!=null)
             {
                 var model=current;
                 notes="";
@@ -170,7 +172,11 @@ internal sealed unsafe class CharacterPreview : IDisposable
                     look=WardrobeBase.WithLipColor(look,desired["LipColorOverride"] as JObject,model.CustomizeData.Race,previous);
                     notes=PreviewOutfit.Apply(ref model,gear,look,data,previous);
                 }
-                if(view==null || !SameModel(ref model,ref loadedModel)
+                byte crests=actualCrests;
+                if(desired?["Equipment"] is JObject crestGear)
+                    foreach(var slot in new[]{"Head","Body","OffHand"})
+                        if(crestGear[slot]?.Value<bool>("Apply")==true && crestGear[slot]!.Value<bool>("ApplyCrest"))crests=WardrobeCrests.Set(crests,slot,crestGear[slot]!.Value<bool>("Crest"));
+                if(view==null || view->FreeCompanyCrestBitfield!=crests || !SameModel(ref model,ref loadedModel)
                     || !JToken.DeepEquals(desired?["Aetherform"],loadedDesign?["Aetherform"])
                     || !JToken.DeepEquals(desired?["GearSettings"],loadedDesign?["GearSettings"])
                     || !JToken.DeepEquals(desired?["ResourceRevision"],loadedDesign?["ResourceRevision"]))
@@ -181,11 +187,12 @@ internal sealed unsafe class CharacterPreview : IDisposable
                         Release();
                     }
                     if(objects[ActorIndex]!=null){status="Waiting for the preview slot to become available.";return;}
-                    if(!Create(model,actor.Address))return;
+                    if(!Create(model,actor.Address,crests))return;
                     log.Debug($"Preview model: base race {source->DrawData.CustomizeData.Race}, visible race {current.CustomizeData.Race}, target race {model.CustomizeData.Race}, retained frame {still!=null}, camera inputs {cameraMoves.Count}.");
                 }
                 else if(copying!=null)DiscardStill();
                 baseline=current;
+                baselineCrests=actualCrests;
                 loadedDesign=desired;
             }
         }
@@ -274,6 +281,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private static CharaViewModelData ReadBaseline(Character* source)
     {
         CharaViewModelData result=default;
+        result.FreeCompanyCrestData=source->DrawData.FreeCompanyCrestData;
         result.CopyFromCharacter(source);
         var draw=source->GetCharacterBase();
         if(draw->GetModelType()!=CharacterBase.ModelType.Human)return result;
@@ -300,9 +308,10 @@ internal sealed unsafe class CharacterPreview : IDisposable
         => a.CustomizeData.Data.SequenceEqual(b.CustomizeData.Data)
            && System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.EquipmentModelIds).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(b.EquipmentModelIds))
            && System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.WeaponModelIds).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(b.WeaponModelIds))
-           && a.HeadgearHidden==b.HeadgearHidden && a.WeaponHidden==b.WeaponHidden && a.VisorClosed==b.VisorClosed && a.VieraEarsHidden==b.VieraEarsHidden;
+           && a.HeadgearHidden==b.HeadgearHidden && a.WeaponHidden==b.WeaponHidden && a.VisorClosed==b.VisorClosed && a.VieraEarsHidden==b.VieraEarsHidden
+           && a.FreeCompanyCrestData.Equals(b.FreeCompanyCrestData);
 
-    private bool Create(CharaViewModelData model,nint actor)
+    private bool Create(CharaViewModelData model,nint actor,byte crests)
     {
         var space=IMemorySpace.GetUISpace();
         var memory=space==null?null:(CharaView*)space->Malloc((ulong)sizeof(CharaView),16);
@@ -310,6 +319,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
         view=memory->Ctor();
         loadedModel=model;view->ModelData=model;
         view->Initialize(null,Slot,0);
+        view->FreeCompanyCrestBitfield=crests;
         resourcesRetry=0;resourceError=null;
         player=actor;lastImageOrStart=Environment.TickCount64;lastProgress=null;firstFrame=true;
         return true;

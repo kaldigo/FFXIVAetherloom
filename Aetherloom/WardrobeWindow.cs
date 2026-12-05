@@ -477,6 +477,8 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public void SetItem(string key,uint id)
     {
         var slot=Entry(key);slot.Remove("Revert");slot["ItemId"]=id;slot["Apply"]=true;
+        if(WardrobeCrests.Bit(key)==0 || !data.GetExcelSheet<Item>().TryGetRow(id,out var crestItem) || !crestItem.IsCrestWorthy)
+        {slot.Remove("Crest");slot.Remove("ApplyCrest");}
         if(id==0){slot["Stain"]=0;slot["Stain2"]=0;slot["ApplyStain"]=true;}
         if(key.StartsWith("MainHand"))
         {

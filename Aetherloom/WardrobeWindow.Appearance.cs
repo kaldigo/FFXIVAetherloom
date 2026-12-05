@@ -104,6 +104,9 @@ internal sealed partial class WardrobeWindow
         return options["Settings"]?.ToObject<WardrobeSetting[]>()??[];
     }
     public string GearConfigurationStatus {get;private set;}="Choose an item to see its refit settings.";
+    public bool? GearCrest(string slot,uint item)
+        =>WardrobeCrests.Bit(slot)!=0 && data.GetExcelSheet<Lumina.Excel.Sheets.Item>().TryGetRow(item,out var gear) && gear.IsCrestWorthy
+            ?Entry(slot).Value<ulong>("ItemId")==item && Entry(slot).Value<bool>("Crest"):null;
     public IReadOnlyDictionary<string,string> SavedGearSettings(uint item)=>design["GearSettings"]?[item.ToString()]?.ToObject<Dictionary<string,string>>()??new();
     public void SetFormOverride(string key,bool applied)
     {
@@ -144,7 +147,13 @@ internal sealed partial class WardrobeWindow
     public void EndGearPreview(){gearPreview=null;}
     public void CommitGear(string slot,uint item,IReadOnlyDictionary<string,string> options)
     {
-        SetItem(slot,item);((JObject)(design["GearSettings"]??=new JObject()))[item.ToString()]=JObject.FromObject(options);Save();EndGearPreview();
+        SetItem(slot,item);
+        if(GearCrest(slot,item)!=null && options.TryGetValue(WardrobeCrests.Option,out var crest))
+        {Entry(slot)["Crest"]=crest=="true";Entry(slot)["ApplyCrest"]=true;}
+        var refits=WardrobeCrests.RefitOptions(options);
+        var settings=(JObject)(design["GearSettings"]??=new JObject());
+        if(refits.Count>0)settings[item.ToString()]=JObject.FromObject(refits);else settings.Remove(item.ToString());
+        if(settings.Count==0)design.Remove("GearSettings");Save();EndGearPreview();
     }
     private JObject? browserProjection;
     private JObject? browserSource,browserCandidate;
@@ -155,7 +164,12 @@ internal sealed partial class WardrobeWindow
         browserSource=projection;browserCandidate=gearPreview;browserProjection=(JObject)projection.DeepClone();
         var slot=gearPreview.Value<string>("Slot")!;if(slot.StartsWith("MainHand"))slot="MainHand";if(slot.StartsWith("OffHand"))slot="OffHand";
         browserProjection["Equipment"]![slot]=new JObject{["ItemId"]=gearPreview["Item"]!.DeepClone(),["Apply"]=true};
-        ((JObject)(browserProjection["GearSettings"]??=new JObject()))[gearPreview["Item"]!.ToString()]=gearPreview["Options"]!.DeepClone();
+        var options=gearPreview["Options"]!.ToObject<Dictionary<string,string>>()!;
+        if(GearCrest(gearPreview.Value<string>("Slot")!,gearPreview.Value<uint>("Item"))!=null && options.TryGetValue(WardrobeCrests.Option,out var crest))
+        {browserProjection["Equipment"]![slot]!["Crest"]=crest=="true";browserProjection["Equipment"]![slot]!["ApplyCrest"]=true;}
+        var refits=WardrobeCrests.RefitOptions(options);
+        var settings=(JObject)(browserProjection["GearSettings"]??=new JObject());
+        if(refits.Count>0)settings[gearPreview["Item"]!.ToString()]=JObject.FromObject(refits);else settings.Remove(gearPreview["Item"]!.ToString());
         return browserProjection;
     }
 }

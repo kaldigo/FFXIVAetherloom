@@ -2,6 +2,8 @@ using Newtonsoft.Json.Linq;
 using System.Text.Json;
 using Aetherloom;
 
+CrestChecks.Run();
+
 const uint boots = 400;
 void Check(OwnershipSnapshot snapshot, string expected, bool current = true, bool exempt = false)
 {

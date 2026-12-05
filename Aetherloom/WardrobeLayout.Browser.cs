@@ -7,6 +7,7 @@ namespace Aetherloom;
 internal sealed partial class WardrobeLayout
 {
     internal bool BrowserFitsViewport {get;private set;}=true;
+    internal Vector2? CrestTogglePoint {get;private set;}
     private WardrobeSlot? browserSlot;
     private Guid browserOwner;
     private WardrobeGearFilter browserFilter=new();
@@ -28,10 +29,17 @@ internal sealed partial class WardrobeLayout
     }
     private void SelectBrowserItem(WardrobeItem item)
     {
-        browserItem=item;browserSettings=wardrobe.GearSettings(item.Id).ToArray();
+        browserItem=item;browserSettings=BrowserSettings(item.Id);
         browserOptions=wardrobe.SavedGearSettings(item.Id).ToDictionary(p=>p.Key,p=>p.Value);
         foreach(var setting in browserSettings)browserOptions.TryAdd(setting.Key,setting.Value);
         browserOptionsAt=Environment.TickCount64+1200;
+    }
+    private WardrobeSetting[] BrowserSettings(uint item)
+    {
+        var settings=wardrobe.GearSettings(item);
+        if(wardrobe.GearCrest(browserSlot!.Key,item) is {} crest)
+            settings=settings.Prepend(new(WardrobeCrests.Option,"FC emblem","Game","Toggle",crest?"true":"false",[]));
+        return settings.ToArray();
     }
     private void CloseGearBrowser(){browserSlot=null;browserItem=null;wardrobe.EndGearPreview();}
     private void ExpandedGearBrowser()
@@ -158,11 +166,12 @@ internal sealed partial class WardrobeLayout
     }
     private void BrowserPreview()
     {
+        CrestTogglePoint=null;
         UiFontHeights["BrowserPreview"]=ImGui.GetTextLineHeight();
         if(browserItem is not {} item)return;
         if(Environment.TickCount64>=browserOptionsAt)
         {
-            browserSettings=wardrobe.GearSettings(item.Id).ToArray();browserOptionsAt=Environment.TickCount64+1200;
+            browserSettings=BrowserSettings(item.Id);browserOptionsAt=Environment.TickCount64+1200;
             foreach(var setting in browserSettings)browserOptions.TryAdd(setting.Key,setting.Value);
         }
         wardrobe.PreviewGear(browserSlot!.Key,item.Id,browserOptions);
@@ -180,12 +189,13 @@ internal sealed partial class WardrobeLayout
             {
                 string current=browserOptions.GetValueOrDefault(setting.Key,setting.Value);
                 if(setting.Kind=="Toggle")
-                {bool next=Controls.Switch("##toggle",current=="true");browserOptions[setting.Key]=next?"true":"false";}
+                {bool next=Controls.Switch("##toggle",current=="true");browserOptions[setting.Key]=next?"true":"false";
+                    if(setting.Key==WardrobeCrests.Option)CrestTogglePoint=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())/2;}
                 else browserOptions[setting.Key]=ChoiceControls.Select("##choice",current,setting.Choices.Select(v=>new ChoiceOption(v,v.StartsWith("[AL]",StringComparison.OrdinalIgnoreCase)?v[4..].Trim():v)).ToArray());
             },fieldWidth:setting.Kind=="Toggle"?40:0,right:true);ImGui.PopID();
         }
         ImGui.Separator();bool pending=wardrobe.GearConfigurationStatus.Contains("pending",StringComparison.OrdinalIgnoreCase);
         WorkspacePanels.Note(wardrobe.GearConfigurationStatus);if(pending)ImGui.TextDisabled("Showing available model");
-        },false,"Aetherform",accentHeader:false);
+        },false,browserSettings.Any(s=>s.Group=="Game")?"Game / Aetherform":"Aetherform",accentHeader:false);
     }
 }
