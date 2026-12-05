@@ -4,6 +4,8 @@
 
 [Open the implementation-history before/after gallery](index.html)
 
+[Correction review: all 67 audited elements](correction-review.md). After captures now show the component/layout correction pass. The outfit comparison uses 1586 × 992; other gallery views use 1568 × 1000. Narrow checks are in `narrow/`.
+
 38 views at 1568 × 1000. Images show real controls with static illustrative character/item art and fixture data; native refits still need in-game verification. Before: Aetherloom `e569fdc`, Aetherglass `d444043`. Both use identical gallery data/stimulus hooks.
 
 [Agreed feature checklist](../../wardrobe-ui-plan.md#consolidated-feature-checklist--reviewed-5-december-2026)

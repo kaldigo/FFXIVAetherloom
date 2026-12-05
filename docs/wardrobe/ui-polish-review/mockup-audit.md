@@ -13,6 +13,8 @@ Only these three references are used. Earlier initial renders are excluded from 
 
 Appearance and browser pairs share a 1568 × 1000 canvas. The outfit concept is 1586 × 992 versus a 1568 × 1000 capture; relative composition is compared rather than treating that small canvas difference as a defect. Character artwork, particular outfits, palette contents and sample catalogue data are not used as evidence of UI failure. Backdrop, frame and control geometry are.
 
+> Follow-up: [Correction review and verification](correction-review.md) records the implementation changes and final render comparison for every element below. This file preserves the original findings.
+
 ## Findings
 
 

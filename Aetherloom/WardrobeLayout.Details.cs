@@ -20,19 +20,18 @@ internal sealed partial class WardrobeLayout
 
     private void SidebarActions()
     {
-        var right=ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X-18*S;
-        ImGui.SetWindowFontScale(1.4f); ImGui.TextUnformatted(wardrobe.AppearanceMode?"Appearances":"Wardrobe"); ImGui.SetWindowFontScale(1.15f);
-        int actionCount=wardrobe.AppearanceMode?3:4;
-        float actionsX=right-actionCount*ImGui.GetFrameHeight()-(actionCount-1)*ImGui.GetStyle().ItemSpacing.X;
-        float titleRight=ImGui.GetItemRectMax().X-ImGui.GetWindowPos().X;
-        if(titleRight+ImGui.GetStyle().ItemSpacing.X<actionsX)ImGui.SameLine();
-        ImGui.SetCursorPosX(Math.Max(18*S,actionsX));
-        if(IconAction("New design")){newName="";ImGui.OpenPopup("new-design");}
-        ImGui.SameLine();
-        if(IconAction("New folder")){folderName="";ImGui.OpenPopup("new-folder");}
-        if(!wardrobe.AppearanceMode){ImGui.SameLine();if(IconAction("Import"))ImGui.OpenPopup("wardrobe-import");}
-        ImGui.SameLine();
-        if(IconAction("Settings"))settingsOpen=true;
+        float right=ImGui.GetWindowWidth()-18*S;float available=right-ImGui.GetCursorPosX();
+        if(wardrobe.AppearanceMode){
+            ImGui.AlignTextToFramePadding();ImGui.TextUnformatted("Appearance presets");if(available>ImGui.CalcTextSize("Appearance presets").X+110*S){ImGui.SameLine();ImGui.SetCursorPosX(right-3*28*S-2*10*S);}
+        }
+        float width=wardrobe.AppearanceMode?28*S:(available-3*8*S)/4;float height=(wardrobe.AppearanceMode?28:34)*S;
+        if(WorkspacePanels.IconButton("new-design","plus",new(width,height),"New "+(wardrobe.AppearanceMode?"appearance":"design"))){newName="";ImGui.OpenPopup("new-design");}
+        ImGui.SameLine(0,(wardrobe.AppearanceMode?10:8)*S);
+        if(WorkspacePanels.IconButton("new-folder","folder",new(width,height),"New folder")){folderName="";ImGui.OpenPopup("new-folder");}
+        if(!wardrobe.AppearanceMode){ImGui.SameLine(0,8*S);if(WorkspacePanels.IconButton("import","import",new(width,height),"Import designs"))ImGui.OpenPopup("wardrobe-import");}
+        ImGui.SameLine(0,(wardrobe.AppearanceMode?10:8)*S);
+        if(WorkspacePanels.IconButton("settings","settings",new(width,height),"Settings"))settingsOpen=true;
+        ImGui.Dummy(new Vector2(0,6*S));
     }
 
     private static bool IconAction(string name,int count=0)
@@ -75,7 +74,7 @@ internal sealed partial class WardrobeLayout
     private LibraryDesign[] SearchAndFilters()
     {
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X-18*S-(ImGui.GetFrameHeight()+(FilterCount>0?16*S:0))-ImGui.GetStyle().ItemSpacing.X);
-        ImGui.InputTextWithHint("##filter",wardrobe.AppearanceMode?"Search presets":"Search wardrobe",ref filter,128);
+        WorkspacePanels.Search("##filter",wardrobe.AppearanceMode?"Search presets":"Search designs...",ref filter,128);
         ImGui.SameLine();
         if(IconAction("Wardrobe filters",FilterCount))ImGui.OpenPopup("filters");
         AutoOpen("filters","filters");
@@ -177,39 +176,12 @@ internal sealed partial class WardrobeLayout
     private void TagSummary()
     {
         var tags=wardrobe.Tags.Where(WardrobeLibrary.VisibleTag).Select(WardrobeMetadata.Decode).ToArray();
-        var chips=WardrobeMetadata.Categories.SelectMany(g=>tags.Where(t=>t.Group==g).Select(t=>t.Value)
-            .Distinct(StringComparer.OrdinalIgnoreCase)).ToArray();
-        var jobs=wardrobe.Slots(false).Where(s=>s.Key.StartsWith("MainHand")).Select(s=>s.Item.Jobs).Where(s=>s.Length>0).Distinct();
-        var descriptions=jobs.ToArray();
-        var start=ImGui.GetCursorScreenPos();
-        float right=start.X+ImGui.GetContentRegionAvail().X, x=start.X, height=ImGui.GetTextLineHeight()+5*S;
-        var dl=ImGui.GetWindowDrawList();
-        var weapon=string.Join(" / ",descriptions);
-        // Keep a single line even on designs with many alternate main hands.
-        if(weapon.Length>0)
-        {
-            Pill(weapon);
-
-        }
-        int shown=0;
-        foreach(var chip in chips.Take(3))
-        {
-            if(x+ImGui.CalcTextSize(chip).X+44*S>right)break;
-            Pill(chip);shown++;
-        }
-        if(shown<chips.Length)Pill("+"+(chips.Length-shown));
-        ImGui.Dummy(new Vector2(-1,height));
-        if(ImGui.IsItemHovered() && (weapon.Length>0 || chips.Length>0))
-            ImGui.SetTooltip(string.Join("\n",descriptions.Concat(WardrobeMetadata.Categories.Select(g=>string.Join(", ",tags.Where(t=>t.Group==g).Select(t=>t.Value))).Where(t=>t.Length>0))));
-        void Pill(string value)
-        {
-            float w=ImGui.CalcTextSize(value).X+12*S;
-            var p=new Vector2(x,start.Y);
-            dl.AddRectFilled(p,p+new Vector2(w,height),0x553d4631u,5*S);
-            dl.AddRect(p,p+new Vector2(w,height),0x706d8a78u,5*S);
-            dl.AddText(p+new Vector2(6,2)*S,ImGui.GetColorU32(ImGuiCol.Text),value);
-            x+=w+5*S;
-        }
+        var hands=wardrobe.Slots(false).Where(s=>s.Key.StartsWith("MainHand")).Select(s=>s.Item.Jobs).Where(s=>s.Length>0).Distinct();
+        string weapon=string.Join(" / ",hands.Select(v=>WardrobeMetadata.JobAliases.GetValueOrDefault(v,v)));
+        if(weapon.Length>0){WorkspacePanels.Badge(weapon,weapon.Contains("BRD")?"bow":"sword",true);ImGui.SameLine(0,12*S);}
+        var chips=WardrobeMetadata.Categories.SelectMany(g=>tags.Where(t=>t.Group==g).Select(t=>t.Value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();int shown=0;
+        foreach(var chip in chips){if(ImGui.GetContentRegionAvail().X<ImGui.CalcTextSize(chip).X+75*S)break;WorkspacePanels.Badge(chip);shown++;if(shown<chips.Length)ImGui.SameLine(0,10*S);}
+        if(shown<chips.Length)WorkspacePanels.Badge("+"+(chips.Length-shown));
     }
 
     private string audienceSearch="";

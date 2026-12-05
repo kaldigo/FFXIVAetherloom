@@ -115,7 +115,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
             {
                 uint Sample(Vector2 p)
                 {
-                    var c=BrowserBackdrop?new Vector3(25,32,46):WorkspacePanels.BackdropColor(Vector2.Clamp((p-WindowOrigin)/WindowSize,Vector2.Zero,Vector2.One));
+                    var c=WorkspacePanels.BackdropColor(Vector2.Clamp((p-WindowOrigin)/WindowSize,Vector2.Zero,Vector2.One));
                     return 0xff000000u|((uint)c.X<<16)|((uint)c.Y<<8)|(uint)c.Z;
                 }
                 pendingColors=(Sample(tl),Sample(new(br.X,tl.Y)),Sample(new(tl.X,br.Y)),Sample(br));

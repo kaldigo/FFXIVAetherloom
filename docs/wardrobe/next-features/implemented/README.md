@@ -14,7 +14,7 @@ This is a source implementation on coordinated feature branches, not a published
 
 ## Fidelity audit of the three recent references
 
-The [element-by-element audit](../../ui-polish-review/mockup-audit.md) supersedes the earlier fidelity assessment: the current UI still has substantial differences from the three recent mockups. The [reference/current viewer](../../ui-polish-review/mockup-comparison.html) uses those references directly. The implementation-history gallery below demonstrates changes, not design acceptance.
+The [original audit](../../ui-polish-review/mockup-audit.md) is followed by the [correction review for all 67 elements](../../ui-polish-review/correction-review.md). The [reference/current viewer](../../ui-polish-review/mockup-comparison.html) uses only the three recent references. Shared components, group variants, field widths, popup composition, browser hierarchy and narrow layouts have been revised and rendered again; illustrative character art and catalogue data are excluded from layout matching.
 
 ## Latest consistency review
 

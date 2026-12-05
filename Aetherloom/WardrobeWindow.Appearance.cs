@@ -95,6 +95,7 @@ internal sealed partial class WardrobeWindow
         RefreshForm();return formOptions["Settings"]?.ToObject<WardrobeSetting[]>()?.Where(s=>(shape?s.Group=="Body shape":s.Group!="Body shape") && (s.Race==0 || !AppearanceMode&&LinkedBase==null || CurrentAppearanceRace()==s.Race)).Select(s=>s with{Applied=AppearanceMode||FormState.ContainsKey(s.Key)})??[];
     }
     private unsafe int VisibleRace()=>objects.LocalPlayer is {} player?CharacterPreview.VisibleCustomize((Character*)player.Address).Race:0;
+    public int AppearanceRace=>CurrentAppearanceRace();
     private int CurrentAppearanceRace()
     {
         JObject? look=AppearanceMode?Look:EffectiveAppearance(design) is {} id?Plans[id.ToString()]?["Customize"] as JObject:null;
