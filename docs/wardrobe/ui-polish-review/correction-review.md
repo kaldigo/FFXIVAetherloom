@@ -52,7 +52,7 @@ The final captures use 1568 × 1000 for Appearance and the browser, and 1586 × 
 | --- | --- |
 | Title and favourite | Large title with an unboxed favourite action. |
 | Ownership bypass | Right-side label and switch retained; per-design behaviour unchanged. |
-| Weapon/job badge | One compact badge with the game's unframed job glyphs and job abbreviations. Multiple jobs stay grouped; duplicates are omitted. |
+| Weapon/job badge | One compact pill per job, with the actual flat SVG symbol tinted teal and its abbreviation. Duplicate jobs are omitted. |
 | Tag chips | Separate metadata chips; overflow count preserved rather than discarding additional tags. |
 | Base appearance card | Compact card with label/dropdown row and helper/current-context row; narrow mode stacks context. |
 | Hair & face disclosure | Outlined disclosure with leading chevron, explanatory text and trailing affordance at full width. |
@@ -111,4 +111,6 @@ Actual ImGui click checks pass for plate copying from Gear, Accessories, Appeara
 
 ## Job icon correction
 
-The initial game-icon change picked framed `62100` icons and split jobs into separate badges. That visual choice was rejected. The header now uses the game's transparent, unframed `62000 + ClassJob.RowId` glyph set at 18 logical pixels. Jobs remain together in one compact read-only badge. Single- and multi-job renders and a 1000 × 760 constrained render were inspected.
+The framed game-icon family and subsequent gold-glyph attempt were unsuitable for the intended flat UI. The final header uses the actual flat class/job SVG symbols from XIVAPI's Companion App font set, rasterized to transparent white and tinted teal by Aetherglass. The original SVGs, license and reproducible conversion tool are in `assets/job-icons` and `tools/JobIconRasterizer`.
+
+Each job has its own compact pill, following the user's explicit preference. Normal and 1000 × 760 multi-job renders are checked. These are actual glyph assets, not custom approximations or generated icons.

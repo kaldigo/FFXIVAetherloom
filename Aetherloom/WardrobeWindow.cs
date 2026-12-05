@@ -453,13 +453,16 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         return items.Where(i=>!Jobs(i.Jobs).Any(used.Contains));
     }
     private static string[] Jobs(string jobs)=>jobs.Split([' ',',','/'],StringSplitOptions.RemoveEmptyEntries);
-    private Dictionary<string,uint>? jobIcons;
+    private Dictionary<string,string>? jobIcons;
     public Picture? JobIcon(string abbreviation)
     {
+        var assembly=typeof(WardrobeWindow).Assembly;
         jobIcons??=data.GetExcelSheet<ClassJob>(Dalamud.Game.ClientLanguage.English)
             .Where(job=>job.RowId>0 && job.Abbreviation.ExtractText().Length>0)
-            .ToDictionary(job=>job.Abbreviation.ExtractText(),job=>62000u+job.RowId,StringComparer.OrdinalIgnoreCase);
-        return jobIcons.TryGetValue(abbreviation,out var icon)?Icon(icon):null;
+            .Select(job=>(Name:job.Abbreviation.ExtractText(),Resource:$"Aetherloom.job-{job.RowId:000}.png"))
+            .Where(job=>assembly.GetManifestResourceInfo(job.Resource)!=null)
+            .ToDictionary(job=>job.Name,job=>job.Resource,StringComparer.OrdinalIgnoreCase);
+        return jobIcons.TryGetValue(abbreviation,out var resource) && textures.GetFromManifestResource(assembly,resource).TryGetWrap(out var wrap,out _)?new Picture(wrap.Handle):null;
     }
     public Picture? Icon(uint icon)=>icon!=0 && textures.GetFromGameIcon(new GameIconLookup(icon)).TryGetWrap(out var wrap,out _)?new Picture(wrap.Handle):null;
     public string Availability(uint item)=>ownership.Availability(item);

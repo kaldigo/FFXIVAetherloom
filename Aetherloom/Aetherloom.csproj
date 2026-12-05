@@ -13,6 +13,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(AetherglassSource)/Library/AetherglassUI.csproj" />
+    <EmbeddedResource Include="../assets/job-icons/LICENSE" LogicalName="Aetherloom.JobIcons.LICENSE" />
+    <EmbeddedResource Include="../assets/job-icons/job-*.png" LogicalName="Aetherloom.%(Filename).png" />
     <EmbeddedResource Include="../assets/mark.png" LogicalName="Aetherloom.mark.png" />
     <EmbeddedResource Include="WardrobeExceptions.json" />
     <EmbeddedResource Include="WardrobeSources.json" />
