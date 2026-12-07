@@ -13,4 +13,7 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 dotnet run --project tests/Imports -c Release
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 dotnet run --project tests/Ownership -c Release
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+dotnet run --project tests/Reconnect -c Release -- $dll
 exit $LASTEXITCODE

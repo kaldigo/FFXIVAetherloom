@@ -36,6 +36,7 @@ internal sealed partial class WardrobeLayout
     }
     private WardrobeSetting[] BrowserSettings(uint item)
     {
+        if(WardrobeWeapons.IsEmptyItem(item))return [];
         var settings=wardrobe.GearSettings(item);
         if(wardrobe.GearCrest(browserSlot!.Key,item) is {} crest)
             settings=settings.Prepend(new(WardrobeCrests.Option,"FC emblem","Game","Toggle",crest?"true":"false",[]));
@@ -182,6 +183,7 @@ internal sealed partial class WardrobeLayout
         ImGui.Spacing();
         WorkspacePanels.Heading(item.Name,19);ImGui.TextDisabled(item.SourceDetail);ImGui.Spacing();
         ImGui.SetWindowFontScale(1);
+        if(WardrobeWeapons.IsEmptyItem(item.Id))return;
         WorkspacePanels.Panel("gear-config","Gear configuration",()=>{
         foreach(var setting in browserSettings)
         {
