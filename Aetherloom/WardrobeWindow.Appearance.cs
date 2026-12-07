@@ -143,7 +143,8 @@ internal sealed partial class WardrobeWindow
             if(actor is <200 or >=440 || objects[actor] is not {} obj || !obj.Name.TextValue.StartsWith("Aetherloom Preview",StringComparison.Ordinal))
                 return "Refusing to bind an unowned or portrait-only preview actor.";
             var state=outfit["Aetherform"] as JObject??new();var gear=outfit["GearSettings"] as JObject??new();
-            bool direct=!state.Properties().Any(p=>p.Name!="$race") && !gear.Properties().Any(p=>p.Value is JObject {Count:>0});
+            form??=new(plugin);
+            bool direct=!form.NativeAppearance && !state.Properties().Any(p=>p.Name!="$race") && !gear.Properties().Any(p=>p.Value is JObject {Count:>0});
             var parentEndpoint=plugin.GetIpcSubscriber<int,int,int>("Penumbra.SetCutsceneParentIndex.V5");
             if(!parentEndpoint.HasFunction)return direct?"":"Penumbra is required for preview-only Aetherform settings.";
             if(previewParent!=direct || previewBindingActor!=actor || previewBindingAddress!=obj.Address)

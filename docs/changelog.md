@@ -1,3 +1,5 @@
+Add native Aetherform appearance integration: save marks/overlays and Off/Highlights ear tips per preset. Add global tail/ear scope and ear appearance settings with Apply/Discard. Isolate preview resources and retain saved legacy choices through capability detection. Requires Aetherform testing 0.4.0.72 for native controls. Tattoo artwork, vanilla-ear tufts/tips and replacement-ear earring fitting are not included. Native rendering requires in-game testing.
+
 Correct appearance-preview hairstyle validation: read the full HairMakeType catalogue, including valid hairstyles beyond the generated 100-entry array. Valid saved hairstyle 195 no longer falls back to the starting appearance. Use the same full catalogue for pickers and race-change normalization. Keep live Apply and assignment behavior unchanged, strip gear from appearance preview projections and remove the hover fallback note.
 
 Use a plain Draw/Sheathe Weapon preview action button without a persistent selected-state indicator.

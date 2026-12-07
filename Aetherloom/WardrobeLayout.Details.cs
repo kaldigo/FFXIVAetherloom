@@ -329,17 +329,38 @@ internal sealed partial class WardrobeLayout
         ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
     }
 
+    private bool appearanceSettingsPage;
     private void SettingsNavigation()
     {
         WorkspacePanels.Heading("Settings",18);UiFontHeights["SettingsNavigation"]=ImGui.GetTextLineHeight();
         ImGui.Spacing();ImGui.Separator();ImGui.Spacing();
-        if(ImGui.Button("Back to wardrobe",new Vector2(-1,0)))settingsOpen=false;
-        ImGui.Spacing();ImGui.Selectable("Ownership and exports",true);
+        if(ImGui.Button("Back to wardrobe",new Vector2(-1,0))){wardrobe.DiscardGlobalAppearance();settingsOpen=false;}
+        ImGui.Spacing();
+        if(ImGui.Selectable("Ownership and exports",!appearanceSettingsPage)){appearanceSettingsPage=false;wardrobe.DiscardGlobalAppearance();}
+        if(ImGui.Selectable("Appearance",appearanceSettingsPage))appearanceSettingsPage=true;
     }
     private void SettingsPage()
     {
-        WorkspacePanels.Heading("Ownership and exports",22);UiFontHeights["SettingsFields"]=ImGui.GetTextLineHeight();
+        WorkspacePanels.Heading(appearanceSettingsPage?"Appearance":"Ownership and exports",22);UiFontHeights["SettingsFields"]=ImGui.GetTextLineHeight();
         ImGui.Spacing();
+        if(appearanceSettingsPage)
+        {
+          var global=wardrobe.GlobalAppearanceSettings.ToArray();
+          if(global.Length==0)ImGui.TextWrapped("Update Aetherform to use native appearance settings.");
+          else WorkspacePanels.Section("global-appearance","Global Miqo’te appearance",()=>{
+            ImGui.TextWrapped("These settings are shared by all presets. Everyone includes NPCs; changes are only visible locally.");
+            foreach(var setting in global)WorkspacePanels.Row(setting.Key,setting.Label,()=>{
+                var next=ChoiceControls.Select("##value",setting.Value,setting.Choices.Select(c=>new ChoiceOption(c,c)).ToArray());
+                if(next!=setting.Value)wardrobe.SetGlobalAppearance(setting.Key,next);
+            });
+            ImGui.TextWrapped("Ear-tip colour is saved in each appearance preset. Vanilla-ear tufts and highlight tips are not available yet.");
+            ImGui.BeginDisabled(!wardrobe.GlobalAppearanceDirty);
+            if(ImGui.Button("Apply##appearance"))wardrobe.ApplyGlobalAppearance();ImGui.SameLine();
+            if(ImGui.Button("Discard##appearance"))wardrobe.DiscardGlobalAppearance();ImGui.EndDisabled();
+            if(wardrobe.GlobalAppearanceStatus.Length>0)ImGui.TextWrapped(wardrobe.GlobalAppearanceStatus);
+          });
+          return;
+        }
         WorkspacePanels.Section("ownership","Ownership restrictions",()=>{
             ImGui.TextWrapped("Choose which sources require an item in your dresser, armoire, inventory, armoury chest or equipped gear.");
             ImGui.Spacing();

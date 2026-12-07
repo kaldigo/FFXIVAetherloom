@@ -31,6 +31,12 @@ internal interface IWardrobe
     void SetFormSetting(string key,string value){}
     void SetFormOverride(string key,bool applied){}
     void ClearFormSettings(){}
+    IEnumerable<WardrobeSetting> GlobalAppearanceSettings=>[];
+    string GlobalAppearanceStatus=>"";
+    bool GlobalAppearanceDirty=>false;
+    void SetGlobalAppearance(string key,string value){}
+    void ApplyGlobalAppearance(){}
+    void DiscardGlobalAppearance(){}
     void PreviewGear(string slot,uint item,IReadOnlyDictionary<string,string>? options){}
     void EndGearPreview(){}
     void CommitGear(string slot,uint item,IReadOnlyDictionary<string,string> options){SetItem(slot,item);}

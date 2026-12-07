@@ -6,6 +6,39 @@ namespace Aetherloom;
 
 internal sealed partial class WardrobeWindow
 {
+    private JObject? globalAppearanceSnapshot,globalAppearanceDraft;
+    public string GlobalAppearanceStatus {get;private set;}="";
+    public bool GlobalAppearanceDirty=>globalAppearanceDraft!=null&&globalAppearanceSnapshot!=null&&!JToken.DeepEquals(globalAppearanceDraft,WardrobeFormState.GlobalValues(globalAppearanceSnapshot));
+    public IEnumerable<WardrobeSetting> GlobalAppearanceSettings
+    {
+        get
+        {
+            form??=new(plugin);
+            if(globalAppearanceDraft==null)
+            {
+                globalAppearanceSnapshot=form.GlobalAppearance();
+                if(globalAppearanceSnapshot.Count==0)return [];
+                globalAppearanceDraft=WardrobeFormState.GlobalValues(globalAppearanceSnapshot);
+            }
+            return new[]{new WardrobeSetting("Tails","Better Miqo’te tails","Global appearance","Choice",globalAppearanceDraft.Value<string>("Tails")??"Off",["Off","Self","Everyone"]),
+                new WardrobeSetting("Ears","Ear changes","Global appearance","Choice",globalAppearanceDraft.Value<string>("Ears")??"Off",["Off","Self","Everyone"]),
+                new WardrobeSetting("ReplacementEars","Ear appearance","Global appearance","Choice",globalAppearanceDraft.Value<string>("ReplacementEars")=="true"?"Replacement":"Vanilla",["Vanilla","Replacement"])};
+        }
+    }
+    public void SetGlobalAppearance(string key,string value)
+    {
+        if(globalAppearanceDraft==null||key is not ("Tails" or "Ears" or "ReplacementEars"))return;
+        globalAppearanceDraft[key]=key=="ReplacementEars"?(value=="Replacement"?"true":"false"):value;
+    }
+    public void ApplyGlobalAppearance()
+    {
+        if(globalAppearanceDraft==null||globalAppearanceSnapshot==null||form==null)return;
+        GlobalAppearanceStatus=form.ApplyGlobals(globalAppearanceSnapshot.Value<string>("Revision")??"",globalAppearanceDraft);
+        if(GlobalAppearanceStatus.Length>0)return;
+        DiscardGlobalAppearance();formKey="";projection=null;
+        if(appliedFormPlan!=null&&!ApplyFormPlan(appliedFormPlan,out var error))GlobalAppearanceStatus=error;
+    }
+    public void DiscardGlobalAppearance(){globalAppearanceSnapshot=globalAppearanceDraft=null;GlobalAppearanceStatus="";}
     internal void OpenSettings(){layout.ShowSettings();IsOpen=true;BringToFront();}
     private void LoadRestrictions()
     {
