@@ -31,6 +31,16 @@ internal interface IWardrobe
     void SetFormSetting(string key,string value){}
     void SetFormOverride(string key,bool applied){}
     void ClearFormSettings(){}
+    bool OverlayListSupported=>false;
+    bool OverlaysInherited=>false;
+    string OverlayStatus=>"";
+    IEnumerable<WardrobeOverlayDefinition> OverlayDefinitions=>[];
+    IEnumerable<WardrobeOverlayRow> OverlayRows=>[];
+    void SetOverlayOverride(bool enabled){}
+    void AddOverlay(string id){}
+    void ReplaceOverlay(string id,string next){}
+    void RemoveOverlay(string id){}
+    void MoveOverlay(string id,int delta){}
     IEnumerable<WardrobeSetting> GlobalAppearanceSettings=>[];
     string GlobalAppearanceStatus=>"";
     bool GlobalAppearanceDirty=>false;
@@ -140,7 +150,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
     private object? resultOwnership;
     internal Vector2 GearListPoint {get;private set;}
     private string assignmentSearch="";
-    private static readonly string[] Tabs=["Gear","Accessories","Appearance","Details","Assignments"];
+    private static readonly string[] Tabs=["Gear","Accessories","Appearance","Overlays","Details","Assignments"];
     private static readonly uint[] Families=[0xffececec,0xff3030be,0xff4285aa,0xff55ddeb,0xff539d65,0xffd98861,0xffc075a1,0xffbba180];
     private static float S=>WorkspaceControls.Scale;
     internal Dictionary<string,float> UiFontHeights {get;}=[];
@@ -520,7 +530,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             ImGui.Dummy(new Vector2(0,6*S));TagSummary();
         }
         ImGui.Dummy(new Vector2(0,6*S));
-        var labels=wardrobe.AppearanceMode?new[]{"Character","Body shape","Body detail","Assignments"}:Tabs;
+        var labels=wardrobe.AppearanceMode?new[]{"Character","Body shape","Body detail","Overlays","Assignments"}:Tabs;
         string tab=WorkspacePanels.Tabs("wardrobe-tabs",startupTab??(labels.Contains(Tab)?Tab:labels[0]),labels,wardrobe.AppearanceMode?10:6);
         if(Tab=="Assignments" && tab!=Tab)ClearAssignmentDraft();
         Tab=tab;startupTab=null;
@@ -528,6 +538,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         {
         UiFontHeights["Form"]=ImGui.GetTextLineHeight();
         if(tab=="Character")DrawCharacterEditor();
+        else if(tab=="Overlays")DrawOverlays();
         else if(tab is "Body shape" or "Body detail")DrawFormSettings(tab=="Body shape");
         else if(tab=="Appearance")
         {

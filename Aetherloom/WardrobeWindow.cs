@@ -262,7 +262,13 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         var created=new JObject{["Equipment"]=new JObject(),["Customize"]=new JObject(),["Tags"]=new JArray(WardrobeLibrary.Tag)};
         if(AppearanceMode){created["Kind"]="Appearance";created["Customize"]=CaptureAppearance();
             form??=new(plugin);var current=form.Options(new())["Settings"]?.ToObject<WardrobeSetting[]>()??[];
-            created["Aetherform"]=JObject.FromObject(current.Where(s=>s.Enabled).ToDictionary(s=>s.Key,s=>s.Value));}
+            var settings=JObject.FromObject(current.Where(s=>s.Enabled).ToDictionary(s=>s.Key,s=>s.Value));
+            if(form.OverlayLists)
+            {
+                var catalogue=form.OverlayCatalogue(new());
+                WardrobeOverlays.Snapshot(settings,catalogue["Rows"]?.ToObject<WardrobeOverlayRow[]>()??[]);
+            }
+            created["Aetherform"]=settings;}
         if(!AddPlan(id,created,name,folder))return false;
         Select(id);return true;
     }

@@ -87,7 +87,7 @@ internal sealed partial class WardrobeLayout
     private void DrawFormSettings(bool shape)
     {
         NailPickerOpen=false;
-        var settings=wardrobe.AppearanceSettings(shape).Where(s=>wardrobe.AppearanceMode || s.Group!="Body shape").ToArray();
+        var settings=wardrobe.AppearanceSettings(shape).Where(s=>!s.Key.StartsWith(WardrobeOverlayKeys.Prefix,StringComparison.Ordinal)&&(wardrobe.AppearanceMode || s.Group!="Body shape")).ToArray();
         if(settings.Length==0){WorkspacePanels.Note(wardrobe.AetherformStatus);return;}
         var other=settings.Where(s=>!wardrobe.AppearanceMode && s.Race>0 && s.Race!=wardrobe.AppearanceRace).ToArray();
         DrawGroups(settings.Except(other));
@@ -158,7 +158,7 @@ internal sealed partial class WardrobeLayout
         bool clicked=WorkspaceControls.Swatch("nail-colour",color,setting.Label,ImGui.IsPopupOpen("nail-dyes"),wardrobe.AppearanceMode?34:28);
         var swatchMin=ImGui.GetItemRectMin();var swatchMax=ImGui.GetItemRectMax();var centre=(swatchMin+swatchMax)/2;
         if(setting.Key=="nail:Finger1")NailColourPoint=centre;if(clicked)ImGui.OpenPopup("nail-dyes");
-        if(!wardrobe.AppearanceMode && ImGui.BeginPopupContextItem("colour-inheritance")){if(ImGui.MenuItem("Use base colour"))wardrobe.SetFormOverride(setting.Key,false);ImGui.EndPopup();}
+        if(!wardrobe.AppearanceMode && !setting.Key.StartsWith(WardrobeOverlayKeys.Prefix,StringComparison.Ordinal) && ImGui.BeginPopupContextItem("colour-inheritance")){if(ImGui.MenuItem("Use base colour"))wardrobe.SetFormOverride(setting.Key,false);ImGui.EndPopup();}
         var anchor=new Vector2(swatchMax.X+80*S,centre.Y-90*S);
         if(!WorkspaceControls.BeginPicker("nail-dyes",288,390,anchor))return;
         ImGui.SetWindowFontScale(1);UiFontHeights["Palette"]=ImGui.GetTextLineHeight();NailPickerOpen=true;

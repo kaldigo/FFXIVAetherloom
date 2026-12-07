@@ -46,6 +46,7 @@ internal sealed partial class WardrobeWindow
     {
         var preset=WardrobeAppearance.IsPreset(plan)?plan:EffectiveAppearance(plan) is {} id?Plans[id.ToString()] as JObject:null;
         var result=WardrobeAppearance.MergeSettings(preset?["Aetherform"] as JObject,plan["Aetherform"] as JObject);
+        WardrobeFormState.RemoveLegacy(result);
         if(result.Count>0)result["$race"]=((preset?["Customize"]?["Race"]?.Value<int>("Value"))??(plan["Customize"]?["Race"]?.Value<int>("Value"))??VisibleRace()).ToString();
         return result;
     }
@@ -84,6 +85,7 @@ internal sealed partial class WardrobeWindow
         nextFormRefresh=Environment.TickCount64+1200;
         formKey=key;
         var next=form.Options(EffectiveForm(design));
+        if(form.OverlayLists)overlayCatalogue=form.OverlayCatalogue(EffectiveForm(design));else overlayCatalogue=new();
         if(next.Value<string>("Revision")!=formOptions.Value<string>("Revision"))projection=null;
         formOptions=next;
     }
@@ -120,6 +122,10 @@ internal sealed partial class WardrobeWindow
     public void ClearFormSettings(){design.Remove("Aetherform");formOptions=new();formKey="";Save();}
     public void SetFormSetting(string key,string value)
     {
+        if(key.StartsWith(WardrobeOverlays.Prefix,StringComparison.Ordinal)&&OverlayListSupported&&!FormState.ContainsKey(WardrobeOverlays.Order))
+        {
+            var rows=OverlayRows.ToArray();WardrobeOverlays.Snapshot((JObject)(design["Aetherform"]??=new JObject()),rows);
+        }
         ((JObject)(design["Aetherform"]??=new JObject()))[key]=value;formKey="";formOptions=new();Save();
     }
     private JObject? appliedFormPlan;

@@ -15,6 +15,7 @@
     <Compile Include="../../Aetherloom/WardrobeBase.cs" />
     <Compile Include="../../Aetherloom/WardrobeAppearance.cs" />
     <Compile Include="../../Aetherloom/WardrobeFormState.cs" />
+    <Compile Include="../../Aetherloom/WardrobeOverlays.cs" />
     <Compile Include="../../Aetherloom/WardrobeModels.cs" />
     <Compile Include="../../Aetherloom/WardrobeGearFilter.cs" />
     <Compile Include="../../Aetherloom/WardrobeApplication.cs" />

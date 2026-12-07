@@ -29,7 +29,17 @@ internal sealed class WardrobeFormClient(IDalamudPluginInterface plugin)
     }
     private JObject SupportedState(JObject state)
     {
-        var capabilities=Capabilities();return WardrobeFormState.ForCapabilities(state,capabilities.Value<bool?>("Overlays")==true,capabilities.Value<bool?>("PerPresetEarTips")==true);
+        var capabilities=Capabilities();return WardrobeFormState.ForCapabilities(state,capabilities.Value<bool?>("Overlays")==true,capabilities.Value<bool?>("PerPresetEarTips")==true,capabilities.Value<bool?>("MultiColorOverlays")==true,capabilities.Value<bool?>("OverlayLists")==true);
+    }
+    internal bool OverlayLists=>Capabilities().Value<bool?>("OverlayLists")==true;
+    internal JObject OverlayCatalogue(JObject state)
+    {
+        try
+        {
+            var ipc=plugin.GetIpcSubscriber<string,string>("Aetherform.GetAppearanceOverlayCatalogue.V1");
+            return ipc.HasFunction?JObject.Parse(ipc.InvokeFunc(SupportedState(state).ToString(Newtonsoft.Json.Formatting.None))):new();
+        }
+        catch(Exception ex)when(ex is IpcError or Newtonsoft.Json.JsonException){return new(){["Status"]="Aetherform overlays unavailable: "+ex.Message};}
     }
     internal JObject Options(JObject state,uint item=0)
     {
@@ -39,8 +49,10 @@ internal sealed class WardrobeFormClient(IDalamudPluginInterface plugin)
             if(!endpoint.HasFunction){Status="Update Aetherform testing to enable its wardrobe API.";return new();}
             var supported=SupportedState(state);
             var result=JObject.Parse(endpoint.InvokeFunc(supported.ToString(Newtonsoft.Json.Formatting.None),item));
+            if(result["Settings"] is JArray settings)
+                foreach(var setting in settings.OfType<JObject>().Where(s=>WardrobeFormState.LegacyIntegration(s.Value<string>("Key")??"")).ToArray())setting.Remove();
             Status=result.Value<string>("Status")??"";
-            if(!JToken.DeepEquals(state,supported))Status+=" Unsupported appearance choices are saved; update Aetherform to use them.";
+            if(state.Properties().Any(p=>!WardrobeFormState.LegacyIntegration(p.Name)&&!supported.ContainsKey(p.Name)))Status+=" Unsupported appearance choices are saved; update Aetherform to use them.";
             return result;
         }
         catch(Exception ex) when(ex is IpcError or Newtonsoft.Json.JsonException){Status="Aetherform options unavailable: "+ex.Message;return new();}
@@ -50,6 +62,7 @@ internal sealed class WardrobeFormClient(IDalamudPluginInterface plugin)
         error="";
         try
         {
+            if(state.ContainsKey(WardrobeOverlays.Order)&&!OverlayLists){error="Update Aetherform to apply this design’s ordered overlay list.";return false;}
             var endpoint=plugin.GetIpcSubscriber<string,int,string,string,string>("Aetherform.ApplyWardrobeContext.V1");
             if(!endpoint.HasFunction){if(context=="Aetherloom.Live" && state.Count==0 && gear.Count==0)return true;error=Status="Update Aetherform testing to enable its wardrobe API.";return false;}
             error=endpoint.InvokeFunc(context,actor,SupportedState(state).ToString(Newtonsoft.Json.Formatting.None),gear.ToString(Newtonsoft.Json.Formatting.None));

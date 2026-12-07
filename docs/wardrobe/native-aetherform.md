@@ -8,6 +8,21 @@ colour choices. Outfit appearance overrides use the same keys and normal base
 preset composition. Asset coverage is authoritative; there are no face/body
 coverage controls. Ear tips are also per preset, with only Off and Highlights.
 
+The Overlays tab shows selected layers rather than every catalogue entry. Add
+opens a searchable design/artist picker; selected designs are excluded to prevent
+duplicates. Layers can be disabled, reordered, changed or removed. Removal keeps
+their colour choices for later reuse. Custom ink channels use the existing dye
+colour picker. The four-layer limit applies to overlapping shader layers on one
+material, not the total number of selected designs.
+
+Outfits inherit the base appearance's entire overlay list until Use own overlays
+is selected. That action copies the effective list, including colours and disabled
+rows. An outfit override replaces the whole list; an explicit empty list clears
+overlays. Use base overlays removes only overlay overrides, leaving body/nail and
+ear-tip settings alone. Without a fixed base, inheritance follows the currently
+resolved appearance. Existing flat overrides retain their old behaviour until
+edited into an explicit list. New appearance presets snapshot the current list.
+
 Settings → Appearance holds global Better Miqo’te tail scope, ear scope and ear
 appearance (Vanilla or Replacement). Scopes are Off / Self / Everyone; Everyone
 includes NPCs and affects local rendering only. These choices are separate from
@@ -25,13 +40,17 @@ each saved design accepts these additional string keys:
 | `appearance:overlay:<catalogue-id>:enabled` | `true`, `false` |
 | `appearance:overlay:<catalogue-id>:color` | Catalogue colour names; Custom only when advertised |
 | `appearance:overlay:<catalogue-id>:custom` | sRGB `#RRGGBB` |
+| `appearance:overlay:<catalogue-id>:custom:<index>` | Additional sRGB ink colours, starting at index 1 |
+| `appearance:overlay-order` | JSON-encoded string array of selected IDs, including disabled selected rows; `[]` is explicit clearing |
 | `appearance:ear-tips` | Off, Highlights |
 
 `Aetherform.GetAppearanceCapabilities.V1() -> string` returns JSON describing
 native support and readiness. Without it, Aetherloom sends only legacy/body/nail
 keys to wardrobe V1; unsupported native choices remain saved unchanged. Existing
-explicit linked Aetherstripe/Aethertuft choices remain editable. They are not
-silently converted into different artwork.
+standalone Aetherstripe/Aethertuft choices are no longer exposed or sent by
+Aetherloom. Old stored fields remain untouched but are ignored; native overlays
+and ear tips continue to work. Aetherform's own standalone integrations are
+unchanged, and Aetherloom still previews the normally assigned collection's mods.
 
 `Aetherform.GetAppearanceGlobals.V1() -> string` returns JSON with an opaque
 Revision, Tails, Ears, ReplacementEars and Status.
@@ -40,6 +59,21 @@ Revision, Tails, Ears, ReplacementEars and Status.
 dictionary containing Tails, Ears and ReplacementEars (`true`/`false`). Global
 scopes are deliberately rejected in the preset contract, and per-preset ear tips
 are rejected in the global contract.
+
+`Aetherform.GetAppearanceOverlayCatalogue.V1(string stateJson) -> string` returns
+Version, Ready, Revision, Status, Definitions and Rows. Definitions contain Id,
+Name, Colors, Channels, Defaults, SupportsCustom, Author and Website. Rows contain
+Id, Enabled, Color and CustomColors. No resource paths or coverage selectors are
+exposed. Invalid selections return a status while retaining catalogue definitions
+so the user can repair the list. Reading this endpoint never applies a context or
+changes global settings.
+
+The capabilities `OverlayLists` and `MultiColorOverlays` are checked separately.
+Extra ink keys are omitted when unsupported without changing saved data. Applying
+an explicit ordered list on an older provider returns an update message instead
+of silently merging or restoring the provider's default overlays. Older flat
+controls remain available in the Overlays tab. Missing catalogue entries remain
+visible and removable; unknown removed-entry colour history is retained.
 
 ## Preview isolation and compatibility
 
@@ -62,12 +96,13 @@ presets lacking the new nullable preset choice; an explicit Off overrides it.
 
 ## Current limits
 
-- Clan-mark artwork is included. Tattoo infrastructure supports independent
-  layers, but no tattoo artwork has been supplied, so no placeholder is exposed.
+- The catalogue is supplied by Aetherform; the current expansion contains twenty
+  designs/layouts and up to four custom ink colours per design. Aetherloom bundles
+  no artwork and exposes only advertised features.
 - Vanilla-ear tufts and vanilla highlight tips remain unavailable. Replacement
   ear earring fitting is also unfinished.
-- The standalone Aetherstripe shared shader can conflict with native shader
-  marks. Aetherform reports that conflict; previewing does not disable the mod.
+- Aetherform owns shader and material compatibility validation. Aetherloom never
+  disables standalone mods when browsing or preparing preview resources.
 - Native rendering, scopes and cleanup still require in-game QA. Automated
   checks cover contracts, preset persistence, scope separation, old-provider
   filtering, material/mask generation and the existing preview ownership journal.

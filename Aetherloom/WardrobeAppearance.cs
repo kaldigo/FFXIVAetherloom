@@ -44,6 +44,7 @@ internal static class WardrobeAppearance
     internal static JObject MergeSettings(JObject? preset,JObject? overrides)
     {
         var result=preset==null?new JObject():(JObject)preset.DeepClone();
+        if(overrides?.ContainsKey(WardrobeOverlays.Order)==true)WardrobeOverlays.Inherit(result);
         if(overrides!=null)result.Merge(overrides,new JsonMergeSettings{MergeArrayHandling=MergeArrayHandling.Replace});
         return result;
     }

@@ -4,6 +4,7 @@ using Aetherloom;
 
 CrestChecks.Run();
 FormStateChecks.Run();
+OverlayChecks.Run();
 
 const uint boots = 400;
 void Check(OwnershipSnapshot snapshot, string expected, bool current = true, bool exempt = false)
