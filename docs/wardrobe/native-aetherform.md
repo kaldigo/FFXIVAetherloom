@@ -23,9 +23,10 @@ ear-tip settings alone. Without a fixed base, inheritance follows the currently
 resolved appearance. Existing flat overrides retain their old behaviour until
 edited into an explicit list. New appearance presets snapshot the current list.
 
-Settings → Appearance holds global Better Miqo’te tail scope, ear scope and ear
-appearance (Vanilla or Replacement). Scopes are Off / Self / Everyone; Everyone
-includes NPCs and affects local rendering only. These choices are separate from
+Settings → Appearance selects multiple named Penumbra collections independently
+for Better Miqo’te tails and replacement ears. Off clears a selection. Collection
+IDs preserve choices through renames; Penumbra assignments determine which players
+or NPCs use the appearance. These choices are separate from
 physics and from saved wardrobe presets. Changes remain a draft until Apply;
 Discard or leaving that settings page drops the draft. Aetherform rejects stale
 drafts and changes which would overwrite its own pending Apply/Discard edits.
@@ -85,9 +86,11 @@ tips are then composed with the preview's resolved body, refits and existing
 mods. Game file swaps are resolved as game resources, not filesystem paths.
 An explicitly disabled overlay masks an inherited native overlay.
 
-Live native choices use Aetherform's Self collection layer rather than writing
-them into shared persistent collection settings. Release clears the live choices
-and the appearance service restores its normal scope/preset result. Preview
+Live native choices use temporary redirects on the player's persistent collection,
+without changing the character's collection assignment. Other characters using
+that collection share its appearance; use a dedicated character collection for
+personal choices. This keeps unmodified Proteus's collection settings available.
+Release clears the live choices and restores the normal preset result. Preview
 release, replacement, expiry and unload use the existing exact-ID collection
 journal. Browsing never applies global scope settings or edits imported mods.
 

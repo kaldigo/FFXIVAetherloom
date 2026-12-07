@@ -18,17 +18,20 @@ internal sealed partial class WardrobeWindow
             {
                 globalAppearanceSnapshot=form.GlobalAppearance();
                 if(globalAppearanceSnapshot.Count==0)return [];
+                if(globalAppearanceSnapshot.Value<bool?>("CollectionTargets")!=true){GlobalAppearanceStatus="Update Aetherform to select appearance collections.";return [];}
                 globalAppearanceDraft=WardrobeFormState.GlobalValues(globalAppearanceSnapshot);
             }
-            return new[]{new WardrobeSetting("Tails","Better Miqo’te tails","Global appearance","Choice",globalAppearanceDraft.Value<string>("Tails")??"Off",["Off","Self","Everyone"]),
-                new WardrobeSetting("Ears","Ear changes","Global appearance","Choice",globalAppearanceDraft.Value<string>("Ears")??"Off",["Off","Self","Everyone"]),
-                new WardrobeSetting("ReplacementEars","Ear appearance","Global appearance","Choice",globalAppearanceDraft.Value<string>("ReplacementEars")=="true"?"Replacement":"Vanilla",["Vanilla","Replacement"])};
+            var labels=(globalAppearanceSnapshot?["Collections"] as JArray??new()).OfType<JObject>().Where(c=>c.Value<string>("Id") is {Length:>0}).ToDictionary(c=>c.Value<string>("Id")!,c=>c.Value<string>("Name")??c.Value<string>("Id")!);
+            foreach(string id in new[]{"Tails","Ears"}.SelectMany(key=>WardrobeFormState.CollectionValues(globalAppearanceDraft.Value<string>(key)??"[]")))
+                labels.TryAdd(id,"Unavailable collection ("+id[..Math.Min(8,id.Length)]+")");
+            return new[]{("Tails","Better Miqo’te tails"),("Ears","Replacement ears")}.Select(pair=>new WardrobeSetting(pair.Item1,pair.Item2,"Global appearance","MultiChoice",globalAppearanceDraft.Value<string>(pair.Item1)??"[]",labels.Keys.ToArray(),ChoiceLabels:labels));
         }
     }
     public void SetGlobalAppearance(string key,string value)
     {
         if(globalAppearanceDraft==null||key is not ("Tails" or "Ears" or "ReplacementEars"))return;
         globalAppearanceDraft[key]=key=="ReplacementEars"?(value=="Replacement"?"true":"false"):value;
+        if(key=="Ears")globalAppearanceDraft["ReplacementEars"]="true";
     }
     public void ApplyGlobalAppearance()
     {
