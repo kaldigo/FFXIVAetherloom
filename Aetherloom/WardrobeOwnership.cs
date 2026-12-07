@@ -28,6 +28,8 @@ public sealed class WardrobeOwnership : IDisposable
     private readonly HashSet<uint> _marketable;
     private readonly Dictionary<uint,uint[]> _dutySources;
     private readonly uint[] _duties;
+    private readonly Dictionary<uint,string[]> _gearSources;
+    private readonly Dictionary<uint,(string Name,string Kind)> _dutyLabels;
     private int _dutyCursor;
     internal WardrobeRestrictions Restrictions {get;private set;}=new();
     private object? view;
@@ -66,6 +68,10 @@ public sealed class WardrobeOwnership : IDisposable
             (row.Key,Ids:row.Value.Where(supportedDuties.Contains).ToArray()))
             .Where(row=>row.Ids.Length>0).ToDictionary(row=>row.Key,row=>row.Ids);
         _duties = _dutySources.Values.SelectMany(ids=>ids).Distinct().Order().ToArray();
+        using var gearCatalog=typeof(WardrobeOwnership).Assembly.GetManifestResourceStream("Aetherloom.WardrobeGearSources.json")!;
+        _gearSources=JsonSerializer.Deserialize<Dictionary<uint,string[]>>(gearCatalog)??new();
+        _dutyLabels=data.GetExcelSheet<Lumina.Excel.Sheets.InstanceContent>().Where(r=>supportedDuties.Contains(r.RowId))
+            .ToDictionary(r=>r.RowId,r=>(r.ContentFinderCondition.Value.Name.ExtractText(),r.ContentFinderCondition.Value.ContentType.RowId switch{2=>"Dungeons",4=>"Trials",_=>"Raids"}));
         addons.RegisterListener(AddonEvent.PreClose, ["Cabinet", "CabinetWithdraw"], OnArmoireClosing);
         framework.Update += Update;
     }
@@ -94,6 +100,14 @@ public sealed class WardrobeOwnership : IDisposable
         Restrictions.Exempts(_sources.GetValueOrDefault(itemId,16),_marketable.Contains(itemId),
             _dutySources.GetValueOrDefault(itemId,[]),Character!=0 && _snapshot.CompletedDuties is {} completed?completed:EmptyDuties),Character != 0);
     private static readonly HashSet<uint> EmptyDuties=[];
+    internal string GearSources(uint item)
+    {
+        var labels=(_gearSources.GetValueOrDefault(item)??[]).Concat(_dutySources.GetValueOrDefault(item,[])
+            .Where(_dutyLabels.ContainsKey).Select(id=>_dutyLabels[id].Kind)).Distinct().Order().ToArray();
+        return labels.Length==0?"Unknown":string.Join('|',labels);
+    }
+    internal string GearSourceDetail(uint item)=>string.Join(" / ",_dutySources.GetValueOrDefault(item,[])
+        .Where(_dutyLabels.ContainsKey).Select(id=>_dutyLabels[id].Name).Distinct());
 
     private static unsafe HashSet<uint>? ReadContainers(InventoryType[] types)
     {

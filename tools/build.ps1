@@ -7,6 +7,9 @@ if ([Reflection.AssemblyName]::GetAssemblyName($dll).Version -ne [version]$Versi
 python -m unittest discover -s tests
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
+dotnet run --project tests/PreviewModel -c Release
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
 dotnet run --project tests/Imports -c Release
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 dotnet run --project tests/Ownership -c Release

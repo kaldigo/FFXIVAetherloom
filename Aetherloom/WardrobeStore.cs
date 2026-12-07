@@ -94,9 +94,10 @@ internal static class WardrobeStore
     private static bool Pending(JToken? plan)=>plan is JObject p && !p.Value<bool>("LibraryLinked")
         && p["Tags"] is JArray tags && tags.Values<string>().Contains(WardrobeLibrary.LegacyTag,StringComparer.OrdinalIgnoreCase);
 
-    internal static void ChangeFolder(JObject document,string source,string parent,string? newName)
+    internal static void ChangeFolder(JObject document,string source,string parent,string? newName,bool appearance=false)
     {
-        var paths=document["Folders"]!.Values<string>().OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var key=WardrobeFolderTrees.Key(appearance);
+        var paths=document[key]!.Values<string>().OfType<string>().ToHashSet(StringComparer.Ordinal);
         if(!paths.Contains(source) || (parent!="" && !paths.Contains(parent)) || WardrobeLibrary.Within(parent,source))
             throw new InvalidDataException("Choose an existing destination outside the folder.");
         string Map(string path)
@@ -110,8 +111,8 @@ internal static class WardrobeStore
         var moved=paths.Where(p=>newName!=null || p!=source).Select(Map).ToArray();
         if(moved.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=moved.Length)
             throw new InvalidDataException("A folder with that name already exists in the destination.");
-        document["Folders"]=new JArray(moved.Order(StringComparer.Ordinal));
-        foreach(var plan in ((JObject)document["Plans"]!).Properties().Select(p=>(JObject)p.Value))
+        document[key]=new JArray(moved.Order(StringComparer.Ordinal));
+        foreach(var plan in ((JObject)document["Plans"]!).Properties().Select(p=>(JObject)p.Value).Where(p=>WardrobeAppearance.IsPreset(p)==appearance))
             plan["Folder"]=Map(plan.Value<string>("Folder")??"");
     }
 

@@ -2,6 +2,10 @@ using Newtonsoft.Json.Linq;
 using System.Text.Json;
 using Aetherloom;
 
+CrestChecks.Run();
+FormStateChecks.Run();
+OverlayChecks.Run();
+
 const uint boots = 400;
 void Check(OwnershipSnapshot snapshot, string expected, bool current = true, bool exempt = false)
 {
@@ -417,3 +421,79 @@ Console.WriteLine("Worn outfit appearance isolation checks passed.");
 MigrationChecks.Run();
 if(args is ["--rehearse",var configRoot])MigrationChecks.Rehearse(configRoot);
 if(args is ["--stage-migration",var root,var staged])MigrationChecks.Rehearse(root,staged);
+
+// Appearance libraries resolve independently of outfit assignments and never restore a stale base.
+var manualAppearance=Guid.NewGuid();var regionAppearance=Guid.NewGuid();var innAppearance=Guid.NewGuid();var outfitBase=Guid.NewGuid();
+var appearanceIds=new HashSet<Guid>{manualAppearance,regionAppearance,innAppearance,outfitBase};
+var appearanceCharacter=new JObject{["SelectedAppearance"]=manualAppearance.ToString(),["Rules"]=new JObject{["region:22|job:21"]=regionAppearance.ToString(),["inn|any"]=innAppearance.ToString()}};
+var noBase=new JObject{["Equipment"]=new JObject(),["Customize"]=new JObject()};
+var withBase=(JObject)noBase.DeepClone();withBase["BaseDesign"]=outfitBase.ToString();
+Demand(WardrobeAppearance.Resolve(withBase,appearanceCharacter,true,["inn","region:22","any"],["job:21","role:0","any"],appearanceIds.Contains)==outfitBase,"Outfit base takes priority without overwriting the manual appearance");
+Demand(WardrobeAppearance.Resolve(noBase,appearanceCharacter,true,["inn","region:22","any"],["job:21","role:0","any"],appearanceIds.Contains)==innAppearance,"Specific location appearance wins over regional job appearance");
+Demand(WardrobeAppearance.Resolve(noBase,appearanceCharacter,true,["region:22","any"],["job:21","any"],appearanceIds.Contains)==regionAppearance,"Removing an outfit base recomputes the current appearance assignment");
+Demand(WardrobeAppearance.Resolve(noBase,appearanceCharacter,false,["inn","region:22"],["job:21","any"],appearanceIds.Contains)==manualAppearance,"Manual mode uses the persisted manual selection instead of assignments");
+var reopenedAppearance=JObject.Parse(appearanceCharacter.ToString());
+Demand(WardrobeAppearance.Resolve(noBase,reopenedAppearance,false,[],[],appearanceIds.Contains)==manualAppearance,"Manual appearance survives a restart");
+reopenedAppearance.Remove("SelectedAppearance");
+Demand(WardrobeAppearance.Resolve(noBase,reopenedAppearance,false,[],[],appearanceIds.Contains)==null,"Reset state falls back to actual game appearance");
+var appearanceSettings=JObject.Parse("""{"bodyhair":"None","part:Chest":"Medium","nail:Finger1":"#FFFFFF"}""");
+var appearanceOverrides=JObject.Parse("""{"bodyhair":"Light"}""");
+var composedSettings=WardrobeAppearance.MergeSettings(appearanceSettings,appearanceOverrides);
+Demand(composedSettings.Value<string>("bodyhair")=="Light" && composedSettings.Value<string>("part:Chest")=="Medium" && appearanceSettings.Value<string>("bodyhair")=="None","Outfit settings override the appearance preset without mutating either source");
+var filterItem=new WardrobeItem(77,"Example coat",0,2,"BRD / MCH",65,280,"Crafting|Dungeons",true,"Example dungeon","Ranged");
+Demand(new WardrobeGearFilter(Job:"BRD",Source:"Dungeons",MinLevel:60,MaxLevel:70,DyeChannels:2,WearableOnly:true).Matches(filterItem,"Glamour Dresser"),"Gear filters combine source, job, levels, dyes and wearability");
+Demand(new WardrobeGearFilter(Job:"role:Ranged",Source:"Raids|Crafting").Matches(filterItem,"Inventory"),"Gear roles and multiple selected acquisition sources work together");
+Demand(!new WardrobeGearFilter(Job:"PLD").Matches(filterItem,"Inventory") && !new WardrobeGearFilter(MaxItemLevel:270).Matches(filterItem,"Inventory"),"Gear filtering rejects incompatible job and item level");
+Demand(!new WardrobeGearFilter().Matches(filterItem,"Source exemption") && new WardrobeGearFilter(Availability:"Allowed").Matches(filterItem,"Source exemption"),"Owned and allowed gear remain distinct");
+Demand(!new WardrobeGearFilter(WearableOnly:true).Matches(filterItem with{Wearable=false},"Equipped"),"Wearability filtering respects race/gender restrictions");
+Demand(!WardrobeAppearance.AssignedAppearance(noBase,new JObject{["SelectedAppearance"]=manualAppearance.ToString()},true,["any"],["any"],appearanceIds.Contains),"Applying a fallback appearance preserves outfit assignment mode");
+Demand(WardrobeAppearance.AssignedAppearance(withBase,new(),true,["any"],["any"],appearanceIds.Contains),"An outfit-linked appearance requires manual replacement");
+Demand(WardrobeAppearance.AssignedAppearance(noBase,appearanceCharacter,true,["inn","region:22","any"],["job:21","any"],appearanceIds.Contains),"A matching assigned appearance requires manual replacement");
+Demand(!WardrobeAppearance.AssignedAppearance(withBase,appearanceCharacter,false,["inn","any"],["job:21","any"],appearanceIds.Contains),"Manual appearance application remains manual");
+Console.WriteLine("Appearance priority, restart persistence, setting composition and expanded gear filters passed.");
+var legacyAppearanceId=Guid.NewGuid();var legacyOutfitId=Guid.NewGuid();var secondOutfit=Guid.NewGuid();
+var legacyAppearance=JObject.Parse("""{"Name":"Existing base","Customize":{"Race":{"Value":4,"Apply":true},"Clan":{"Value":7,"Apply":true}},"Equipment":{"Body":{"ItemId":999}}}""");
+var originalAppearance=legacyAppearance.DeepClone();
+var beforeAppearanceMigration=new JObject{["Plans"]=new JObject{[legacyOutfitId.ToString()]=new JObject{["BaseDesign"]=legacyAppearanceId.ToString(),["Equipment"]=new JObject()},[secondOutfit.ToString()]=new JObject{["BaseDesign"]=legacyAppearanceId.ToString(),["Equipment"]=new JObject()}},["Assignments"]=appearanceCharacter.DeepClone(),["FavouriteDesigns"]=new JArray(legacyOutfitId.ToString())};
+var missedMigration=(JObject)beforeAppearanceMigration.DeepClone();
+Demand(!WardrobeAppearance.MigrateBases(missedMigration,_=>null)&&JToken.DeepEquals(missedMigration,beforeAppearanceMigration),"Unavailable legacy bases leave the wardrobe and links untouched");
+Demand(WardrobeAppearance.MigrateBases(beforeAppearanceMigration,id=>id==legacyAppearanceId?legacyAppearance:null),"Existing linked bases import into the local appearance library");
+Demand(((JObject)beforeAppearanceMigration["Plans"]!).Count==3 && WardrobeAppearance.IsPreset(beforeAppearanceMigration["Plans"]![legacyAppearanceId.ToString()] as JObject)
+    && ((JObject)beforeAppearanceMigration["Plans"]![legacyAppearanceId.ToString()]!["Equipment"]!).Count==0
+    && JToken.DeepEquals(originalAppearance,legacyAppearance),"Shared bases are copied once, appearance-only, without changing the Glamourer source");
+Demand(!WardrobeAppearance.MigrateBases(beforeAppearanceMigration,_=>throw new Exception("Read an already migrated base")),"Appearance base migration is idempotent");
+Console.WriteLine("Shared legacy-base migration, missing-source preservation and idempotence passed.");
+((JObject)beforeAppearanceMigration["Plans"]![legacyOutfitId.ToString()]!["Equipment"]!)["Body"]=new JObject{["ItemId"]=456,["Apply"]=true};
+Demand(WardrobeStore.ItemIds((JObject)beforeAppearanceMigration["Plans"]!,["Body"],_=>true).SequenceEqual(new uint[]{456}),"Steward sees outfit items and ignores the equipment in original appearance-base sources");
+
+var outfitTreeId=Guid.NewGuid();var appearanceTreeId=Guid.NewGuid();
+var separateTrees=new JObject{
+    ["LibraryVersion"]=1,
+    ["Folders"]=new JArray("[AL] Clothes","[AL] Clothes/Empty","[AL] People","[AL] People/Empty","[AL] Shared","[AL] Shared/Gear","[AL] Shared/Looks","[AL] Unused"),
+    ["Plans"]=new JObject{
+        [outfitTreeId.ToString()]=new JObject{["Name"]="Outfit",["Folder"]="[AL] Shared/Gear",["Equipment"]=new JObject{["Body"]=new JObject{["ItemId"]=456}}},
+        [appearanceTreeId.ToString()]=new JObject{["Kind"]="Appearance",["Name"]="Base",["Folder"]="[AL] Shared/Looks",["Equipment"]=new JObject()},
+        [Guid.NewGuid().ToString()]=new JObject{["Folder"]="[AL] Clothes",["Equipment"]=new JObject()},
+        [Guid.NewGuid().ToString()]=new JObject{["Kind"]="Appearance",["Folder"]="[AL] People",["Equipment"]=new JObject()}},
+    ["FavouriteDesigns"]=new JArray(outfitTreeId.ToString(),appearanceTreeId.ToString()),
+    ["Assignments"]=new JObject{["kept"]=true}};
+var beforeTrees=(JObject)separateTrees.DeepClone();
+Demand(WardrobeFolderTrees.Migrate(separateTrees),"A shared folder library migrates to separate trees");
+Demand(separateTrees["AppearanceFolders"]!.Values<string>().ToHashSet().SetEquals(new[]{"[AL] People","[AL] People/Empty","[AL] Shared","[AL] Shared/Looks"}),"Appearance-only branches and empty children belong to the appearance tree");
+Demand(separateTrees["Folders"]!.Values<string>().ToHashSet().SetEquals(new[]{"[AL] Clothes","[AL] Clothes/Empty","[AL] Shared","[AL] Shared/Gear","[AL] Unused"}),"Outfit folders, shared ancestors and unused legacy folders are preserved");
+Demand(JToken.DeepEquals(beforeTrees["Plans"],separateTrees["Plans"]) && JToken.DeepEquals(beforeTrees["Assignments"],separateTrees["Assignments"]) && JToken.DeepEquals(beforeTrees["FavouriteDesigns"],separateTrees["FavouriteDesigns"]),"Splitting trees does not alter designs, IDs, favourites or assignments");
+Demand(!WardrobeFolderTrees.Migrate(separateTrees),"Folder tree migration is idempotent");
+var originalOutfit=(JObject)separateTrees["Plans"]![outfitTreeId.ToString()]!.DeepClone();
+var originalOutfitFolders=separateTrees["Folders"]!.DeepClone();
+WardrobeStore.ChangeFolder(separateTrees,"[AL] Shared","","Appearance shared",true);
+Demand(JToken.DeepEquals(separateTrees["Folders"],originalOutfitFolders) && JToken.DeepEquals(separateTrees["Plans"]![outfitTreeId.ToString()],originalOutfit),"Renaming an appearance folder leaves the outfit tree and contents untouched");
+Demand(separateTrees["Plans"]![appearanceTreeId.ToString()]!.Value<string>("Folder")=="[AL] Appearance shared/Looks","Appearance folder descendants move with their own tree");
+WardrobeStore.ChangeFolder(separateTrees,"[AL] Appearance shared","",null,true);
+Demand(JToken.DeepEquals(separateTrees["Plans"]![outfitTreeId.ToString()],originalOutfit),"Deleting an appearance folder cannot move outfit designs");
+var beforeMoveAppearance=separateTrees["AppearanceFolders"]!.DeepClone();
+WardrobeStore.ChangeFolder(separateTrees,"[AL] Shared","[AL] Clothes","Shared");
+Demand(JToken.DeepEquals(separateTrees["AppearanceFolders"],beforeMoveAppearance),"Dragging an outfit folder affects only its own tree");
+Demand(WardrobeStore.ItemIds((JObject)separateTrees["Plans"]!,["Body"],_=>true).SequenceEqual(new uint[]{456}),"Steward item visibility is unchanged by folder separation and moves");
+Console.WriteLine("Independent folder migration, rename, move, delete and preservation checks passed.");
+
+Demand(!WardrobeAppearance.VisibleSetting("body:Seam Connectors") && !WardrobeAppearance.VisibleSetting("body:Yet Another Skeleton") && !WardrobeAppearance.VisibleSetting("flag:Yet Another Skeleton:Animation/General Usage") && WardrobeAppearance.VisibleSetting("body:Skin Materials") && WardrobeAppearance.VisibleSetting("bodyhair"),"Appearance controls exclude infrastructure choices without hiding body detail options");

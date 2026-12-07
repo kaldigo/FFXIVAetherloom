@@ -19,14 +19,14 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface plugin, ICommandManager commands, IFramework framework,
         IPlayerState player, IClientState client, IDataManager data, IPluginLog log,
-        IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, ITextureProvider textures, IChatGui chat)
+        IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, ITextureProvider textures, IChatGui chat, ISigScanner scanner)
     {
         this.plugin = plugin;
         this.commands = commands;
         ownership = new(framework, player, client, plugin, data, log, gameGui, addons);
-        preview = new(framework, gameGui, conditions, objects, addons, log, data, textures);
+        preview = new(framework, gameGui, conditions, objects, addons, log, data, textures, scanner, plugin);
         plates = new(framework, gameGui, data, log);
-        window = new(plugin, data, ownership, preview, textures, objects, plates, chat);
+        window = new(plugin, data, ownership, preview, textures, objects, plates, chat, client);
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.DesignItemEndpoint).RegisterFunc(window.GetDesignItemIds);
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.FavouriteDesignItemEndpoint).RegisterFunc(window.GetFavouriteDesignItemIds);
         plugin.GetIpcProvider<bool>("Aetherloom.GetAssignmentMode").RegisterFunc(()=>window.AssignmentMode);
@@ -71,6 +71,7 @@ public sealed class Plugin : IDalamudPlugin
         assignments.Dispose();
         plates.Dispose();
         window.DisposeImports();
+        window.CloseForm();
         preview.Dispose();
         ownership.Dispose();
     }

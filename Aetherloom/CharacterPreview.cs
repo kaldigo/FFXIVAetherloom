@@ -1,4 +1,5 @@
 using System.Numerics;
+using Dalamud.Plugin;
 using AetherglassUI;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Addon.Lifecycle;
@@ -22,6 +23,17 @@ internal sealed unsafe class CharacterPreview : IDisposable
     // The eighth portrait target is shared with the game's party portraits.
     private const uint Slot = 7;
     private const int ActorIndex = 440 + (int)Slot;
+    private PreviewActorLease? actorLease;
+    private PreviewModelGuard? modelGuard;
+    private readonly IDalamudPluginInterface plugin;
+    internal Func<int,JObject,string>? ConfigureResources;
+    internal Func<int,nint,string>? InspectResources;
+    private nint inspectedModel;
+    internal Action? ReleaseResources;
+    private long resourcesRetry;
+    private string? resourceError;
+    private bool resourcesReady;
+    private readonly ISigScanner scanner;
     private readonly IFramework framework;
     private readonly IGameGui gameGui;
     private readonly ICondition conditions;
@@ -35,6 +47,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private IDalamudTextureWrap? still;
     private int width,height;
     private CharaViewModelData baseline,loadedModel;
+    private byte baselineCrests,loadedCrests;
     private long nextBaselineCheck;
     private bool firstFrame;
     private readonly List<(Vector2 Rotate,Vector2 Pan,float Zoom)> cameraMoves=[];
@@ -43,7 +56,6 @@ internal sealed unsafe class CharacterPreview : IDisposable
     {
         public void Dispose(){}
     }
-    private string notes = "";
     private CharaView* view;
     private OffscreenRenderingManager* backgroundOwner;
     private Texture* previousBackground;
@@ -51,10 +63,12 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private (uint TL,uint TR,uint BL,uint BR)? pendingColors, installedColors;
     private long nextTextureAttempt;
     public Vector2 WindowOrigin, WindowSize;
+    public bool BrowserBackdrop;
     public bool WeaponDrawn { get; set; }
     private bool? appliedPose;
     private bool resetCamera;
     public void ResetCamera() => resetCamera=true;
+    public void AdjustCamera(float turn,float zoom){rotate.X+=turn;zoomDelta+=zoom;}
     private readonly PreviewCameraInput cameraInput = new();
     private bool requested;
     private nint player, textureId;
@@ -66,9 +80,11 @@ internal sealed unsafe class CharacterPreview : IDisposable
     private string status = "";
     private (uint State, bool BaseLoaded, string Stage)? lastProgress;
 
-    public CharacterPreview(IFramework framework, IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, IPluginLog log, IDataManager data,ITextureProvider textures)
+    public CharacterPreview(IFramework framework, IGameGui gameGui, ICondition conditions, IObjectTable objects, IAddonLifecycle addons, IPluginLog log, IDataManager data,ITextureProvider textures,ISigScanner scanner,IDalamudPluginInterface plugin)
     {
         (this.framework, this.gameGui, this.conditions, this.objects, this.addons) = (framework, gameGui, conditions, objects, addons);
+        this.plugin=plugin;
+        this.scanner=scanner;
         this.log = log;
         this.data = data;
         this.textures=textures;
@@ -109,13 +125,12 @@ internal sealed unsafe class CharacterPreview : IDisposable
             {
                 uint Sample(Vector2 p)
                 {
-                    var c=WindowShell.BackdropColor(Vector2.Clamp((p-WindowOrigin)/WindowSize,Vector2.Zero,Vector2.One));
+                    var c=WorkspacePanels.BackdropColor(Vector2.Clamp((p-WindowOrigin)/WindowSize,Vector2.Zero,Vector2.One));
                     return 0xff000000u|((uint)c.X<<16)|((uint)c.Y<<8)|(uint)c.Z;
                 }
                 pendingColors=(Sample(tl),Sample(new(br.X,tl.Y)),Sample(new(tl.X,br.Y)),Sample(br));
             }
         });
-        if(notes.Length>0 && ImGui.IsItemHovered())ImGui.SetTooltip(notes);
     }
 
     private void Update(IFramework _)
@@ -151,20 +166,29 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 return;
             }
             var current=ReadBaseline(source);
+            byte actualCrests=source->DrawData.FreeCompanyCrestBitfield;
             nextBaselineCheck=now+250;
-            if(view==null || changed || !SameModel(ref current,ref baseline) || copying!=null)
+            if(view==null || changed || !SameModel(ref current,ref baseline) || actualCrests!=baselineCrests || copying!=null)
             {
                 var model=current;
-                notes="";
                 if(desired!=null)
                 {
                     if(desired["Equipment"] is not JObject gear || desired["Customize"] is not JObject look || look.Value<uint>("ModelId")!=0)
                     { Stop("Select a player-character design to preview.");return; }
                     var previous=desired["PreviousBase"] as JObject;
                     look=WardrobeBase.WithLipColor(look,desired["LipColorOverride"] as JObject,model.CustomizeData.Race,previous);
-                    notes=PreviewOutfit.Apply(ref model,gear,look,data,previous);
+                    var note=PreviewOutfit.Apply(ref model,gear,look,data,previous);
+                    if(note.Length>0)log.Debug("Preview omissions: {Notes}",note);
                 }
-                if(view==null || !SameModel(ref model,ref loadedModel))
+                byte crests=actualCrests;
+                if(desired?["Equipment"] is JObject crestGear)
+                    foreach(var slot in new[]{"Head","Body","OffHand"})
+                        if(crestGear[slot]?.Value<bool>("Apply")==true && crestGear[slot]!.Value<bool>("ApplyCrest"))crests=WardrobeCrests.Set(crests,slot,crestGear[slot]!.Value<bool>("Crest"));
+                if(view==null || loadedCrests!=crests || !SameModel(ref model,ref loadedModel)
+                    || !JToken.DeepEquals(desired?["Aetherform"],loadedDesign?["Aetherform"])
+                    || !JToken.DeepEquals(desired?["GearSettings"],loadedDesign?["GearSettings"])
+                    || !JToken.DeepEquals(desired?["ResourceRevision"],loadedDesign?["ResourceRevision"])
+                    || !JToken.DeepEquals(desired?["LiveRevision"],loadedDesign?["LiveRevision"]))
                 {
                     if(view!=null)
                     {
@@ -172,15 +196,34 @@ internal sealed unsafe class CharacterPreview : IDisposable
                         Release();
                     }
                     if(objects[ActorIndex]!=null){status="Waiting for the preview slot to become available.";return;}
-                    if(!Create(model,actor.Address))return;
+                    if(!Create(model,actor.Address,crests))return;
                     log.Debug($"Preview model: base race {source->DrawData.CustomizeData.Race}, visible race {current.CustomizeData.Race}, target race {model.CustomizeData.Race}, retained frame {still!=null}, camera inputs {cameraMoves.Count}.");
                 }
                 else if(copying!=null)DiscardStill();
                 baseline=current;
+                baselineCrests=actualCrests;
                 loadedDesign=desired;
             }
         }
 
+        if(actorLease==null || !actorLease.Matches(view))
+        {Stop("The native preview character changed ownership; the preview was released.");return;}
+        if(view->GetCharacter()!=null && now>=resourcesRetry && desired!=null && ConfigureResources is {} configure)
+        {
+            int actualActor=view->GetCharacter()->ObjectIndex;
+            string error=configure(actualActor,desired);
+            if(error!=resourceError)
+            {
+                if(error.Length==0)log.Information("Preview collection configured for actor {Actor}.",actualActor);
+                else log.Warning("Preview collection setup for actor {Actor}: {Error}",actualActor,error);
+                resourceError=error;
+            }
+            resourcesReady=error.Length==0;
+            resourcesRetry=now+1500;
+        }
+        // Bind before the first model load; never silently construct an unmodded
+        // model while temporary override setup is still pending or has failed.
+        if(!resourcesReady && ConfigureResources!=null){status=resourceError??"Preparing preview collection.";return;}
         var native = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
         if (native != null) view->Render(native->FrameCounter);
         var stage = "Waiting for the native character renderer.";
@@ -189,6 +232,32 @@ internal sealed unsafe class CharacterPreview : IDisposable
             UpdateBackground();
             var character = view->GetCharacter();
             var hasModel = character != null && character->GetCharacterBase() != null;
+            if(hasModel && character->GetCharacterBase()->GetModelType()==CharacterBase.ModelType.Human)
+            {
+                // Apply design flags on the preview model, independent of the
+                // player's Glamourer meta state and native view reload timing.
+                var human=(Human*)character->GetCharacterBase();
+                human->SlotFreeCompanyCrestBitfield=WardrobeCrests.HumanFlags(human->SlotFreeCompanyCrestBitfield,loadedCrests);
+                var shield=character->DrawData.Weapon(DrawDataContainer.WeaponSlot.OffHand).DrawData.DrawObject;
+                if(shield!=null && shield->Object.GetObjectType()==FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase
+                    && ((CharacterBase*)shield)->GetModelType()==CharacterBase.ModelType.Weapon)
+                {
+                    var weapon=(Weapon*)shield;
+                    weapon->SlotFreeCompanyCrestBitfield=WardrobeCrests.ShieldFlags(weapon->SlotFreeCompanyCrestBitfield,loadedCrests);
+                }
+            }
+            if(hasModel && character->IsReadyToDraw() && (nint)character->GetCharacterBase()!=inspectedModel && InspectResources is {} inspect)
+            {
+                inspectedModel=(nint)character->GetCharacterBase();
+                log.Information("Preview rendered-model binding: {Binding}",inspect(character->ObjectIndex,inspectedModel));
+                if(character->GetCharacterBase()->GetModelType()==CharacterBase.ModelType.Human)
+                {
+                    var rendered=(Human*)character->GetCharacterBase();
+                    log.Information("Preview model: race {Race}/{ExpectedRace}, hair {Hair}/{ExpectedHair}, body {Body}/{ExpectedBody}, crest flags {Flags} (design DrawData flags {ExpectedFlags}), crest texture available {Texture}.",
+                        rendered->Customize.Race,loadedModel.CustomizeData.Race,rendered->Customize.Data[6],loadedModel.CustomizeData.Data[6],rendered->EquipmentModels[1].Id,loadedModel.EquipmentModelIds[1].Id,
+                        rendered->SlotFreeCompanyCrestBitfield,loadedCrests,rendered->FreeCompanyCrest!=null);
+                }
+            }
             if ((!cameraReady || resetCamera) && view->Camera != null && hasModel)
             {
                 view->ResetPositions();
@@ -255,6 +324,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
     {
         CharaViewModelData result=default;
         result.CopyFromCharacter(source);
+        result.FreeCompanyCrestData=source->DrawData.FreeCompanyCrestData;
         var draw=source->GetCharacterBase();
         if(draw->GetModelType()!=CharacterBase.ModelType.Human)return result;
         var human=(Human*)draw;
@@ -280,16 +350,28 @@ internal sealed unsafe class CharacterPreview : IDisposable
         => a.CustomizeData.Data.SequenceEqual(b.CustomizeData.Data)
            && System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.EquipmentModelIds).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(b.EquipmentModelIds))
            && System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.WeaponModelIds).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(b.WeaponModelIds))
-           && a.HeadgearHidden==b.HeadgearHidden && a.WeaponHidden==b.WeaponHidden && a.VisorClosed==b.VisorClosed && a.VieraEarsHidden==b.VieraEarsHidden;
+           && a.HeadgearHidden==b.HeadgearHidden && a.WeaponHidden==b.WeaponHidden && a.VisorClosed==b.VisorClosed && a.VieraEarsHidden==b.VieraEarsHidden
+           && a.FreeCompanyCrestData.Equals(b.FreeCompanyCrestData);
 
-    private bool Create(CharaViewModelData model,nint actor)
+    private bool Create(CharaViewModelData model,nint actor,byte crests)
     {
         var space=IMemorySpace.GetUISpace();
         var memory=space==null?null:(CharaView*)space->Malloc((ulong)sizeof(CharaView),16);
         if(memory==null){Stop("Could not allocate the character preview.");return false;}
         view=memory->Ctor();
-        loadedModel=model;view->ModelData=model;
+        loadedModel=model;loadedCrests=crests;view->ModelData=model;
         view->Initialize(null,Slot,0);
+        actorLease=new(scanner);
+        if(!actorLease.Attach(view,(Character*)actor,out var error)){Stop(error);return false;}
+        view->SetModelData(&model);
+        actorLease.Character->DrawData.FreeCompanyCrestData=model.FreeCompanyCrestData;
+        actorLease.Character->DrawData.FreeCompanyCrestBitfield=crests;
+        try{modelGuard=new(plugin,address=>actorLease!=null && (nint)actorLease.Character==address && actorLease.Matches(view),()=>loadedModel,log);}
+        catch(Exception ex){log.Warning(ex,"Could not protect the preview model from live appearance changes");Stop("Preview appearance isolation is unavailable: "+ex.Message);return false;}
+        view->FreeCompanyCrestBitfield=crests;
+        inspectedModel=0;
+        log.Information("Preview owns client character {Actor}; render target remains {Target}.",actorLease.ActorIndex,Slot);
+        resourcesRetry=0;resourceError=null;resourcesReady=false;
         player=actor;lastImageOrStart=Environment.TickCount64;lastProgress=null;firstFrame=true;
         return true;
     }
@@ -406,19 +488,23 @@ internal sealed unsafe class CharacterPreview : IDisposable
     {
         cameraInput.EndDrag();
         if (view == null) return;
+        ReleaseResources?.Invoke();
         textureId = 0;
         zoomDelta = 0;
         rotate = pan = Vector2.Zero;
         cameraReady = false;
         appliedPose=null;
         RestoreBackground();
+        modelGuard?.Dispose();modelGuard=null;
         view->Release();
         view->Dtor(1);
         view = null;
+        actorLease?.Dispose();actorLease=null;
     }
 
     public void Dispose()
     {
+        ReleaseResources?.Invoke();
         framework.Update -= Update;
         addons.UnregisterListener(AddonEvent.PreSetup, "BannerParty", OnPartyPortraits);
         Close();

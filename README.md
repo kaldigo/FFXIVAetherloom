@@ -41,3 +41,13 @@ Call these synchronous endpoints on the framework thread. Both lists map stable 
 ## Development
 
 Build with `dotnet build Aetherloom/Aetherloom.csproj -c Release` using Dalamud API 15 development references. Add the generated `Aetherloom/bin/Release/Aetherloom.dll` to Dalamud's dev plugin locations and enable Glamourer. Run the inventory and cache checks with `dotnet run --project tests/Ownership` and the acquisition tests with `python -m unittest discover -s tests`.
+
+## Appearance workspace and expanded browser
+
+The feature branch adds a Wardrobe / Appearance library switch, local full character presets, Aetherform body shape/detail controls, local appearance bases and separate appearance assignments governed by the same global Manual / Assignments switch. Appearance selection persists per character. An outfit's explicit base wins over the current appearance assignment, then the saved manual appearance, then actual game appearance. Outfit-level overrides are layered last. Reset character restores game gear/appearance and enters Manual without deleting either library.
+
+Legacy linked bases are copied into local appearance presets once their source files are available. A pre-appearance migration backup is retained. Original Glamourer files are never changed or removed; unavailable originals retain their existing links until they can be imported.
+
+The existing quick gear picker remains available. Its Expand action opens a separate browser carrying the target slot, search and availability filter. The browser adds source, job/role, duty-name, level/item-level, wearability and dye-channel filters, sorting, candidate preview and refit settings. Browsing is temporary; Use item commits the selection and settings, while Cancel/Escape, closing, switching designs or switching modes discards the candidate. Settings remain saved even when no finished refit exists. Physically owned gear and source-exempt/allowed gear remain separate filters.
+
+Aetherform integration requires the testing-derived Wardrobe API v1 implementation. Game customization continues to use upstream Glamourer's public IPC. Existing source data has incomplete acquisition coverage, so unknown sources remain explicit. Actual native refit rendering and cross-race customization still need in-game acceptance testing; the standalone preview uses fixture art.

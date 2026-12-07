@@ -27,7 +27,7 @@ internal static class WardrobeApplication
             var id=slot.Value<ulong>("ItemId");
             if(!bypass && !eligible(id)){skipped.Add(key);continue;}
             var item=(JObject)slot.DeepClone();
-            item.Remove("ApplyCrest");
+            if(WardrobeCrests.Bit(key)==0 || !slot.Value<bool>("Apply"))item.Remove("ApplyCrest");
             gear[key]=item;
         }
         foreach(var key in new[]{"Hat","Visor","Weapon","VieraEars"})
@@ -52,13 +52,13 @@ internal static class WardrobeApplication
         {
             string slot=EquippedSlots[i];if(slot=="")continue;
             var piece=gear[slot] as JObject;
-            int applied=(piece?.Value<bool>("Apply")==true?1:0)|(piece?.Value<bool>("ApplyStain")==true?2:0);
+            int applied=(piece?.Value<bool>("Apply")==true?1:0)|(piece?.Value<bool>("ApplyStain")==true?2:0)|(piece?.Value<bool>("ApplyCrest")==true?4:0);
             int old=previous.Value<int?>(slot)??0;
             bool empty=emptySlots?.Contains(slot)==true;
             bool removed=piece?.Value<bool>("Revert")==true;
             piece?.Remove("Revert");
             bool blocked=blockedSlots?.Contains(slot)==true;
-            int release=removed?3:manual && !empty && !blocked?0:old & ~applied;
+            int release=removed?7:manual && !empty && !blocked?0:old & ~applied;
             if(empty || removed || blocked)next.Remove(slot);
             if(release!=0)
             {
@@ -70,6 +70,8 @@ internal static class WardrobeApplication
                     piece["ItemId"]??=currentGear[slot]?["ItemId"]?.DeepClone();
                     piece["Stain"]=equipped["Stain"];piece["Stain2"]=equipped["Stain2"];piece["ApplyStain"]=true;
                 }
+                if((release&4)!=0 && WardrobeCrests.Bit(slot)!=0)
+                {piece["Crest"]=equipped["Crest"]?.DeepClone()??new JValue(false);piece["ApplyCrest"]=true;}
             }
             if(applied!=0)next[slot]=manual?old|applied:applied;
         }

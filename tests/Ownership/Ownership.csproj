@@ -10,9 +10,16 @@
     <Compile Include="../../Aetherloom/OwnershipSnapshot.cs" />
     <Compile Include="../../Aetherloom/WardrobeStore.cs" />
     <Compile Include="../../Aetherloom/WardrobeLibrary.cs" />
+    <Compile Include="../../Aetherloom/WardrobeFolderTrees.cs" />
     <Compile Include="../../Aetherloom/WardrobeMetadata.cs" />
     <Compile Include="../../Aetherloom/WardrobeBase.cs" />
+    <Compile Include="../../Aetherloom/WardrobeAppearance.cs" />
+    <Compile Include="../../Aetherloom/WardrobeFormState.cs" />
+    <Compile Include="../../Aetherloom/WardrobeOverlays.cs" />
+    <Compile Include="../../Aetherloom/WardrobeModels.cs" />
+    <Compile Include="../../Aetherloom/WardrobeGearFilter.cs" />
     <Compile Include="../../Aetherloom/WardrobeApplication.cs" />
+    <Compile Include="../../Aetherloom/WardrobeCrests.cs" />
     <Compile Include="../../Aetherloom/WardrobeWeapons.cs" />
     <Compile Include="../../Aetherloom/WardrobeWearability.cs" />
     <Compile Include="../../Aetherloom/WardrobeAssignment.cs" />

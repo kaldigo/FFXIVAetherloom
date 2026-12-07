@@ -13,7 +13,16 @@ internal sealed partial class WardrobeWindow
 
     public void ApplyToCharacter()
     {
-        _=ApplyById(Selected);
+        if(AppearanceMode)
+        {
+            var active=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"]) is {} activeId?Plans[activeId.ToString()] as JObject:null;
+            bool assignedAppearance=WardrobeAppearance.AssignedAppearance(active,AppearanceCharacter,AssignmentMode,
+                locations.Current(client.TerritoryType,client.MapId),objects.LocalPlayer is {} actor?locations.JobChain(actor.ClassJob.RowId):[],IsAppearance);
+            AppearanceCharacter["SelectedAppearance"]=Selected.ToString();if(assignedAppearance)AssignmentMode=false;ModeRevision++;projection=null;Write();
+            var outfit=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"])??Guid.Empty;
+            if(!ApplyDesignToCharacter(outfit,out var error,true))Message=error;
+        }
+        else _=ApplyById(Selected);
     }
 
     internal bool ApplyDesignToCharacter(Guid id,out string result,bool manual=false,bool equipmentOnly=false)
@@ -69,10 +78,13 @@ internal sealed partial class WardrobeWindow
             applyLook|=restoreLook;
             // Include Customization: Glamourer's RemoveCustomize also clears equipment display flags.
             // BuildPlan clears Apply on every appearance field the design does not explicitly change.
+            var previousForm=appliedFormPlan;
+            if(!equipmentOnly && !ApplyFormPlan(plan,out result))return false;
             var response=plugin.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
                 .InvokeFunc(payload,player.ObjectIndex,0,7UL);
             if(response!=0)
             {
+                if(!equipmentOnly && previousForm!=null)ApplyFormPlan(previousForm,out _);
                 result=$"Glamourer could not apply the design (code {response}).";
                 return false;
             }
@@ -96,6 +108,7 @@ internal sealed partial class WardrobeWindow
             }
             if(changed)Write();
             equipmentCharacter=ownership.Character;followedEquipment=EquipmentSignature(equipped);pendingEquipment=null;
+            InvalidateLivePreview();
             result=skipped.Count==0?"Design applied.":"Skipped for ownership: "+string.Join(", ",skipped.Select(key=>Labels.GetValueOrDefault(key,key)))+".";
             return true;
         }

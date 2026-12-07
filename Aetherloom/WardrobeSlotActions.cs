@@ -14,5 +14,6 @@ internal static class WardrobeSlotActions
     {
         slot["ItemId"]=0;slot["Stain"]=0;slot["Stain2"]=0;
         slot["Apply"]=false;slot["ApplyStain"]=false;slot["Revert"]=true;
+        slot.Remove("Crest");slot.Remove("ApplyCrest");
     }
 }
