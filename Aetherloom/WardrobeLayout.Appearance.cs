@@ -137,7 +137,7 @@ internal sealed partial class WardrobeLayout
             else if(setting.Kind=="Color")DrawFormColour(setting);
             else
             {
-                var value=ChoiceControls.Select("##value",setting.Value,setting.Choices.Select(c=>new ChoiceOption(c,c.StartsWith("[AL]",StringComparison.OrdinalIgnoreCase)?c[4..].Trim():c)).ToArray());
+                var value=ChoiceControls.Select("##value",setting.Value,setting.Choices.Select(c=>new ChoiceOption(c,setting.ChoiceLabels?.GetValueOrDefault(c)??(c.StartsWith("[AL]",StringComparison.OrdinalIgnoreCase)?c[4..].Trim():c))).ToArray());
                 if(setting.Key=="hair")FormChoicePoint=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())/2;
                 if(value!=setting.Value)wardrobe.SetFormSetting(setting.Key,value);
             }
