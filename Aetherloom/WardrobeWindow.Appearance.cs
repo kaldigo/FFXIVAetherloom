@@ -62,7 +62,7 @@ internal sealed partial class WardrobeWindow
         {
             var candidate=(JObject)Document().DeepClone();
             if(!WardrobeAppearance.MigrateBases(candidate,GlamourerDesign))return;
-            if(File.Exists(file) && !File.Exists(file+".pre-appearances.bak"))File.Copy(file,file+".pre-appearances.bak");
+            if(File.Exists(file) && !File.Exists(file+".pre-appearances.bak"))Aether.IO.AtomicFile.Copy(file,file+".pre-appearances.bak",overwrite:false);
             Commit(candidate);
         }
         finally{appearanceMigration=false;}

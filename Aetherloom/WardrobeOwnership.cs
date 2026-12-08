@@ -275,8 +275,7 @@ public sealed class WardrobeOwnership : IDisposable
             return;
         try
         {
-            File.WriteAllText(CacheFile + ".tmp", JsonSerializer.Serialize(_snapshot));
-            File.Move(CacheFile + ".tmp", CacheFile, true);
+            Aether.IO.AtomicFile.WriteAllText(CacheFile,JsonSerializer.Serialize(_snapshot));
             _dirty = false;
         }
         catch (Exception e)

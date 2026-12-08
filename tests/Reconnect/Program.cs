@@ -38,6 +38,44 @@ foreach(uint empty in new[]{0u,uint.MaxValue-130,uint.MaxValue-384-37})
 Console.WriteLine("Actual wardrobe reconnect passed: unchanged, unavailable, failed retry, plugin update, Penumbra reset and preserved morph selection.");
 Console.WriteLine("Empty and unequipped gear sentinels return no configuration controls or IPC requests.");
 
+// Invoke actual wardrobe persistence and ownership save without a game session.
+string storageRoot=Path.Combine(Path.GetTempPath(),"al-save-check-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(storageRoot);
+try
+{
+    string savedFile=Path.Combine(storageRoot,"wardrobe.json");Field("file",savedFile);
+    object document=Json("{\"Plans\":{}}");
+    void Persist(object value)=>windowType.GetMethod("Persist",flags)!.Invoke(window,[value]);
+    Persist(document);var stamp=File.GetLastWriteTimeUtc(savedFile);
+    using(var active=new FileStream(savedFile,FileMode.Open,FileAccess.Read,FileShare.Read))Persist(document);
+    Check(stamp==File.GetLastWriteTimeUtc(savedFile),"Wardrobe save replaced an identical in-use file.");
+    using(var active=new FileStream(savedFile,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete))
+    {
+        Persist(Json("{\"Plans\":{\"changed\":true}}"));
+        using var old=new StreamReader(active);Check(!old.ReadToEnd().Contains("changed")&&File.ReadAllText(savedFile).Contains("changed"),"Wardrobe edit truncated an open reader.");
+    }
+    var ownershipType=assembly.GetType("Aetherloom.WardrobeOwnership",true)!;var ownership=RuntimeHelpers.GetUninitializedObject(ownershipType);
+    void OwnershipField(string name,object value)=>ownershipType.GetField(name,flags)!.SetValue(ownership,value);
+    OwnershipField("_directory",storageRoot);OwnershipField("_character",1UL);
+    OwnershipField("_snapshot",assembly.GetType("Aetherloom.OwnershipSnapshot",true)!.GetConstructors(flags).Single(c=>c.GetParameters().Length==6).Invoke(new object?[6]));
+    OwnershipField("_log",DispatchProxy.Create(ownershipType.GetField("_log",flags)!.FieldType,typeof(StorageLog)));
+    void SaveOwnership(){OwnershipField("_dirty",true);ownershipType.GetMethod("Save",flags)!.Invoke(ownership,null);Check(!(bool)ownershipType.GetField("_dirty",flags)!.GetValue(ownership)!,"Ownership save failed or retained dirty state.");}
+    SaveOwnership();string cache=Path.Combine(storageRoot,"wardrobe-0000000000000001.json");stamp=File.GetLastWriteTimeUtc(cache);
+    using(var active=new FileStream(cache,FileMode.Open,FileAccess.Read,FileShare.Read))SaveOwnership();
+    Check(stamp==File.GetLastWriteTimeUtc(cache),"Ownership save replaced identical in-use cache bytes.");
+    Check(!Directory.EnumerateFiles(storageRoot,"*.tmp").Any(),"Actual wardrobe/ownership save leaked staging files.");
+    Console.WriteLine("Actual wardrobe and ownership persistence passed active-reader reuse, atomic edit and staging-cleanup checks.");
+}
+finally
+{
+    if(!Path.GetFullPath(storageRoot).StartsWith(Path.GetFullPath(Path.GetTempPath())+"al-save-check-",StringComparison.OrdinalIgnoreCase))throw new Exception("Unexpected save test directory.");
+    Directory.Delete(storageRoot,true);
+}
+
+public class StorageLog:DispatchProxy
+{
+    protected override object? Invoke(MethodInfo? method,object?[]? args)=>null;
+}
+
 public class Api:DispatchProxy
 {
     public static string Session="",Revision="",Error="",Payload="";public static int Applies;
