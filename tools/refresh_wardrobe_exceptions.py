@@ -50,7 +50,7 @@ def refresh():
         directory = Path(folder)
         game_commit = json.loads(download('https://api.github.com/repos/xivapi/ffxiv-datamining/commits/master'))['sha']
         extract_commit = json.loads(download('https://api.github.com/repos/ffxiv-teamcraft/ffxiv-teamcraft/commits?path=libs/data/src/lib/extracts/extracts.json&per_page=1'))[0]['sha']
-        for name in ('Cabinet', 'Quest', 'JournalGenre', 'Achievement', 'AchievementCategory', 'SpecialShop', 'Item', 'PvPSeries', 'GilShopItem'):
+        for name in ('Cabinet', 'Quest', 'JournalGenre', 'Achievement', 'AchievementCategory', 'SpecialShop', 'Item', 'PvPSeries', 'GilShopItem', 'InstanceContent', 'ContentFinderCondition'):
             (directory / (name + '.csv')).write_bytes(download(f'https://raw.githubusercontent.com/xivapi/ffxiv-datamining/{game_commit}/csv/en/{name}.csv'))
         (directory / 'extracts.json').write_bytes(download(f'https://raw.githubusercontent.com/ffxiv-teamcraft/ffxiv-teamcraft/{extract_commit}/libs/data/src/lib/extracts/extracts.json'))
         collection = json.loads(download('https://ffxivcollect.com/api/armoires'))
@@ -60,7 +60,8 @@ def refresh():
         releases.append({'items': items})
         result = generate(directory, supplemental=releases)
         sources = classify(directory, releases)
-        duties = classify_duties(directory)
+        duty_releases = json.loads((root / 'tools/wardrobe_duty_releases.json').read_text(encoding='utf-8'))
+        duties = classify_duties(directory, duty_releases)
         series_coffers = json.loads((root / 'tools/wardrobe_series_coffers.json').read_text(encoding='utf-8'))
         series = classify_series(directory, series_coffers)
         with (directory / 'Item.csv').open(encoding='utf-8-sig', newline='') as file:

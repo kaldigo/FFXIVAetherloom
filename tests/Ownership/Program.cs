@@ -321,7 +321,16 @@ using(var seriesCatalog=typeof(WardrobeRestrictions).Assembly.GetManifestResourc
     Demand(series[44641].SequenceEqual(new uint[]{7}) && !series.ContainsKey(36822),"Bundled series catalog loads and excludes vendor-returned rewards");
 }
 using(var dutyCatalog=typeof(WardrobeRestrictions).Assembly.GetManifestResourceStream("Aetherloom.WardrobeDutySources.json")!)
-    Demand(WardrobeDutySources.Read(dutyCatalog).Count>1000,"Bundled duty catalog loads at startup");
+{
+    var duties=WardrobeDutySources.Read(dutyCatalog);
+    Demand(duties.Count>1000,"Bundled duty catalog loads at startup");
+    var cloakDuties=duties[49393];
+    Demand(cloakDuties.SequenceEqual(new uint[]{103}),"Mistwake cloak maps to InstanceContent, not ContentFinderCondition");
+    Demand(completedOnly.Exempts(16,false,cloakDuties,new HashSet<uint>{103})
+        && !completedOnly.Exempts(16,false,cloakDuties,new HashSet<uint>{1064})
+        && !restrictions.Exempts(16,false,cloakDuties,new HashSet<uint>{103}),
+        "Mistwake cloak is exempt only with its exact clear and the completed-duty allowance enabled");
+}
 Console.WriteLine("Marketability, exact duty completion and persisted completion cache checks passed.");
 var restrictedPlan=(JObject)followPlan.DeepClone();restrictedPlan["BypassOwnership"]=false;
 var blockedPayload=WardrobeApplication.BuildPlan(new(),playerLook,restrictedPlan,["Body"],[],null,_=>false,new List<string>(),out _);
