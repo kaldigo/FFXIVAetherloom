@@ -28,6 +28,8 @@
     <Compile Include="../../Aetherloom/WardrobeSlotActions.cs" />
     <Compile Include="../../Aetherloom/WardrobeRestrictions.cs" />
     <Compile Include="../../Aetherloom/WardrobeDutySources.cs" />
+    <Compile Include="../../Aetherloom/WardrobePvPSeries.cs" />
+    <EmbeddedResource Include="../../Aetherloom/WardrobePvPSeries.json" LogicalName="Aetherloom.WardrobePvPSeries.json" />
     <EmbeddedResource Include="../../Aetherloom/WardrobeDutySources.json" LogicalName="Aetherloom.WardrobeDutySources.json" />
     <Compile Include="../../Aetherloom/WardrobeExport.cs" />
     <Reference Include="Newtonsoft.Json">

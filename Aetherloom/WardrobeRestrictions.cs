@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Aetherloom;
 
 internal sealed record WardrobeRestrictions(bool Store=false,bool Events=false,bool PvP=true,bool Other=true,
-    bool AllowMarketable=false,bool AllowCompletedDuties=false)
+    bool AllowMarketable=false,bool AllowCompletedDuties=false,bool AllowPastPvPSeries=false)
 {
     internal static Dictionary<uint,int> ReadCatalog(Stream stream)
     {
@@ -21,9 +21,9 @@ internal sealed record WardrobeRestrictions(bool Store=false,bool Events=false,b
         return items;
     }
     internal bool Requires(string source)=>source switch {"Store"=>Store,"Events"=>Events,"PvP"=>PvP,"Other"=>Other,
-        "Marketable"=>!AllowMarketable,"CompletedDuties"=>!AllowCompletedDuties,_=>true};
-    internal bool Exempts(int sources,bool marketable,IEnumerable<uint> duties,IReadOnlySet<uint> completed)=>
-        AllowMarketable && marketable || AllowCompletedDuties && duties.Any(completed.Contains) || Exempts(sources);
+        "Marketable"=>!AllowMarketable,"CompletedDuties"=>!AllowCompletedDuties,"PastPvPSeries"=>!AllowPastPvPSeries,_=>true};
+    internal bool Exempts(int sources,bool marketable,IEnumerable<uint> duties,IReadOnlySet<uint> completed,bool pastPvPSeries=false)=>
+        AllowPastPvPSeries && pastPvPSeries || AllowMarketable && marketable || AllowCompletedDuties && duties.Any(completed.Contains) || Exempts(sources);
     internal bool Exempts(int sources)
     {
         int restricted=(Store?1:0)|(Events?2:0)|(PvP?4:0)|(Other?8:0)|16;
@@ -33,6 +33,7 @@ internal sealed record WardrobeRestrictions(bool Store=false,bool Events=false,b
     {
         "Store"=>this with{Store=required},"Events"=>this with{Events=required},
         "PvP"=>this with{PvP=required},"Other"=>this with{Other=required},
-        "Marketable"=>this with{AllowMarketable=!required},"CompletedDuties"=>this with{AllowCompletedDuties=!required},_=>this,
+        "Marketable"=>this with{AllowMarketable=!required},"CompletedDuties"=>this with{AllowCompletedDuties=!required},
+        "PastPvPSeries"=>this with{AllowPastPvPSeries=!required},_=>this,
     };
 }

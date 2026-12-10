@@ -28,6 +28,8 @@ public sealed class WardrobeOwnership : IDisposable
     private readonly HashSet<uint> _marketable;
     private readonly Dictionary<uint,uint[]> _dutySources;
     private readonly uint[] _duties;
+    private readonly Dictionary<uint,uint[]> _pvpSeries;
+    private uint _currentPvPSeries, viewPvPSeries;
     private readonly Dictionary<uint,string[]> _gearSources;
     private readonly Dictionary<uint,(string Name,string Kind)> _dutyLabels;
     private int _dutyCursor;
@@ -67,6 +69,8 @@ public sealed class WardrobeOwnership : IDisposable
         _dutySources = WardrobeDutySources.Read(dutyCatalog).Select(row=>
             (row.Key,Ids:row.Value.Where(supportedDuties.Contains).ToArray()))
             .Where(row=>row.Ids.Length>0).ToDictionary(row=>row.Key,row=>row.Ids);
+        using var seriesCatalog=typeof(WardrobeOwnership).Assembly.GetManifestResourceStream("Aetherloom.WardrobePvPSeries.json")!;
+        _pvpSeries=WardrobePvPSeries.Read(seriesCatalog);
         _duties = _dutySources.Values.SelectMany(ids=>ids).Distinct().Order().ToArray();
         using var gearCatalog=typeof(WardrobeOwnership).Assembly.GetManifestResourceStream("Aetherloom.WardrobeGearSources.json")!;
         _gearSources=JsonSerializer.Deserialize<Dictionary<uint,string[]>>(gearCatalog)??new();
@@ -90,15 +94,16 @@ public sealed class WardrobeOwnership : IDisposable
     {
         get
         {
-            if(!ReferenceEquals(viewSnapshot,_snapshot) || viewRestrictions!=Restrictions)
-            {view=new();viewSnapshot=_snapshot;viewRestrictions=Restrictions;}
+            if(!ReferenceEquals(viewSnapshot,_snapshot) || viewRestrictions!=Restrictions || viewPvPSeries!=_currentPvPSeries)
+            {view=new();viewSnapshot=_snapshot;viewRestrictions=Restrictions;viewPvPSeries=_currentPvPSeries;}
             return view!;
         }
     }
     internal string PhysicalAvailability(uint itemId)=>_snapshot.Availability(itemId,false,Character!=0);
     public string Availability(uint itemId) => _snapshot.Availability(itemId,
         Restrictions.Exempts(_sources.GetValueOrDefault(itemId,16),_marketable.Contains(itemId),
-            _dutySources.GetValueOrDefault(itemId,[]),Character!=0 && _snapshot.CompletedDuties is {} completed?completed:EmptyDuties),Character != 0);
+            _dutySources.GetValueOrDefault(itemId,[]),Character!=0 && _snapshot.CompletedDuties is {} completed?completed:EmptyDuties,
+            Character!=0 && WardrobePvPSeries.IsPast(_pvpSeries.GetValueOrDefault(itemId,[]),_currentPvPSeries)),Character != 0);
     private static readonly HashSet<uint> EmptyDuties=[];
     internal string GearSources(uint item)
     {
@@ -142,6 +147,7 @@ public sealed class WardrobeOwnership : IDisposable
             _snapshot = new();
             _nextScan = 0;
             _dutyCursor = 0;
+            _currentPvPSeries = 0;
             try
             {
                 if (character != 0)
@@ -166,6 +172,9 @@ public sealed class WardrobeOwnership : IDisposable
         if (character == 0 || now < _nextScan)
             return;
         _nextScan = now + 500;
+        var pvp=PvPProfile.Instance();
+        if(pvp!=null && pvp->IsLoaded && pvp->Series>0)
+            _currentPvPSeries=pvp->Series;
         RefreshCompletedDuties();
 
         var bags = ReadContainers(Bags);

@@ -128,7 +128,7 @@ internal interface IWardrobe
     string PreviewHand=>"MainHand";
     void PreviewWeapon(string key){}
     void DrawPreview();
-    bool RequireOwnership(string source)=>source is "PvP" or "Other" or "Marketable" or "CompletedDuties";
+    bool RequireOwnership(string source)=>source is "PvP" or "Other" or "Marketable" or "CompletedDuties" or "PastPvPSeries";
     void SetRequireOwnership(string source,bool required){}
     bool CanExport=>false;
     string ExportStatus=>"";

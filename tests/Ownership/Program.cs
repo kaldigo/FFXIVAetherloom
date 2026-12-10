@@ -307,6 +307,19 @@ Demand(!completedOnly.Exempts(8,false,[],completedDuties) && !completedOnly.Exem
 var cachedCompletion=JsonSerializer.Deserialize<OwnershipSnapshot>(JsonSerializer.Serialize(empty with {CompletedDuties=completedDuties}))!;
 Demand(cachedCompletion.CompletedDuties!.SetEquals(completedDuties) && legacy.CompletedDuties==null,"Completion cache survives sessions and legacy caches remain readable");
 Demand(JObject.FromObject(completedOnly.With("Marketable",false)).ToObject<WardrobeRestrictions>()==new WardrobeRestrictions(AllowMarketable:true,AllowCompletedDuties:true),"Both allowances survive settings serialization");
+var pastSeriesOnly=restrictions.With("PastPvPSeries",false);
+Demand(restrictions.Requires("PastPvPSeries") && !pastSeriesOnly.Requires("PastPvPSeries"),"Past series allowance defaults off and can be enabled independently");
+Demand(!restrictions.Exempts(4,false,[],new HashSet<uint>(),true) && pastSeriesOnly.Exempts(4,false,[],new HashSet<uint>(),true),"Exclusive past series gear bypasses ownership only when enabled");
+Demand(!pastSeriesOnly.Exempts(4,false,[],new HashSet<uint>(),false),"Ordinary and purchasable PvP gear remains restricted");
+Demand(!WardrobePvPSeries.IsPast([7],0) && !WardrobePvPSeries.IsPast([],12) && !WardrobePvPSeries.IsPast([0],12),"Unknown series cannot unlock rewards");
+Demand(WardrobePvPSeries.IsPast([7,9],12) && !WardrobePvPSeries.IsPast([7,12],12) && !WardrobePvPSeries.IsPast([13],12),"Every occurrence must belong to a previous series");
+Demand(JObject.FromObject(pastSeriesOnly).ToObject<WardrobeRestrictions>()==pastSeriesOnly,"Past series allowance survives saved settings");
+Demand(JObject.Parse("{}").ToObject<WardrobeRestrictions>()!.Requires("PastPvPSeries"),"Legacy settings do not enable the new allowance");
+using(var seriesCatalog=typeof(WardrobeRestrictions).Assembly.GetManifestResourceStream("Aetherloom.WardrobePvPSeries.json")!)
+{
+    var series=WardrobePvPSeries.Read(seriesCatalog);
+    Demand(series[44641].SequenceEqual(new uint[]{7}) && !series.ContainsKey(36822),"Bundled series catalog loads and excludes vendor-returned rewards");
+}
 using(var dutyCatalog=typeof(WardrobeRestrictions).Assembly.GetManifestResourceStream("Aetherloom.WardrobeDutySources.json")!)
     Demand(WardrobeDutySources.Read(dutyCatalog).Count>1000,"Bundled duty catalog loads at startup");
 Console.WriteLine("Marketability, exact duty completion and persisted completion cache checks passed.");

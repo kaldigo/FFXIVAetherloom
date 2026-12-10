@@ -399,6 +399,11 @@ internal sealed partial class WardrobeLayout
                 bool allowed=!wardrobe.RequireOwnership("CompletedDuties"),next=Controls.Switch("##allow",allowed);
                 if(next!=allowed)wardrobe.SetRequireOwnership("CompletedDuties",!next);
             });
+            WorkspacePanels.Row("past-series","Unavailable past PvP series gear",()=>{
+                bool allowed=!wardrobe.RequireOwnership("PastPvPSeries"),next=Controls.Switch("##allow",allowed);
+                if(next!=allowed)wardrobe.SetRequireOwnership("PastPvPSeries",!next);
+            });
+            ImGui.TextWrapped("Past series allows exclusive rewards from previous PvP series only. Current series and rewards available from vendors or other sources still require ownership.");
             ImGui.TextWrapped("Enabled allowances permit unowned items. Duty completion is saved per character and covers direct drops and loot coffers, rather than token purchases or augmented versions.");
             ImGui.TextWrapped("Unknown sources require ownership unless another allowance applies. A design's ownership bypass still takes precedence.");
         });
