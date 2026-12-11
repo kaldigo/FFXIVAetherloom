@@ -348,9 +348,28 @@ internal sealed partial class WardrobeLayout
           var global=wardrobe.GlobalAppearanceSettings.ToArray();
           if(global.Length==0)ImGui.TextWrapped("Update Aetherform to use native appearance settings.");
           else WorkspacePanels.Section("global-appearance","Global Miqo’te appearance",()=>{
-            ImGui.TextWrapped("These settings are shared by all presets. Everyone includes NPCs; changes are only visible locally.");
+            ImGui.TextWrapped("Select one or more Penumbra collections for each option. Select Off to clear them. Penumbra assignments determine which characters use the appearance.");
             foreach(var setting in global)WorkspacePanels.Row(setting.Key,setting.Label,()=>{
-                var next=ChoiceControls.Select("##value",setting.Value,setting.Choices.Select(c=>new ChoiceOption(c,c)).ToArray());
+                var next=setting.Value;
+                if(setting.Kind=="MultiChoice")
+                {
+                    var selected=WardrobeFormState.CollectionValues(setting.Value).ToHashSet(StringComparer.Ordinal);
+                    string Name(string id)=>setting.ChoiceLabels?.GetValueOrDefault(id)??id;
+                    string summary=selected.Count==0?"Off":string.Join(", ",selected.Select(Name));
+                    if(ImGui.BeginCombo("##collections",summary))
+                    {
+                        try
+                        {
+                            if(ImGui.Selectable("Off",selected.Count==0,ImGuiSelectableFlags.DontClosePopups))selected.Clear();
+                            foreach(string id in setting.Choices)
+                                if(ImGui.Selectable(Name(id)+"##"+id,selected.Contains(id),ImGuiSelectableFlags.DontClosePopups))
+                                {if(!selected.Remove(id))selected.Add(id);}
+                            next=Newtonsoft.Json.JsonConvert.SerializeObject(selected.Order(StringComparer.Ordinal));
+                        }
+                        finally{ImGui.EndCombo();}
+                    }
+                }
+                else next=ChoiceControls.Select("##value",setting.Value,setting.Choices.Select(c=>new ChoiceOption(c,setting.ChoiceLabels?.GetValueOrDefault(c)??c)).ToArray());
                 if(next!=setting.Value)wardrobe.SetGlobalAppearance(setting.Key,next);
             });
             ImGui.TextWrapped("Ear-tip colour is saved in each appearance preset. Vanilla-ear tufts and highlight tips are not available yet.");
@@ -380,6 +399,11 @@ internal sealed partial class WardrobeLayout
                 bool allowed=!wardrobe.RequireOwnership("CompletedDuties"),next=Controls.Switch("##allow",allowed);
                 if(next!=allowed)wardrobe.SetRequireOwnership("CompletedDuties",!next);
             });
+            WorkspacePanels.Row("past-series","Unavailable past PvP series gear",()=>{
+                bool allowed=!wardrobe.RequireOwnership("PastPvPSeries"),next=Controls.Switch("##allow",allowed);
+                if(next!=allowed)wardrobe.SetRequireOwnership("PastPvPSeries",!next);
+            });
+            ImGui.TextWrapped("Past series allows exclusive rewards from previous PvP series only. Current series and rewards available from vendors or other sources still require ownership.");
             ImGui.TextWrapped("Enabled allowances permit unowned items. Duty completion is saved per character and covers direct drops and loot coffers, rather than token purchases or augmented versions.");
             ImGui.TextWrapped("Unknown sources require ownership unless another allowance applies. A design's ownership bypass still takes precedence.");
         });

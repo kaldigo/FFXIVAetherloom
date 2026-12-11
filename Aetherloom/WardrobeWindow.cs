@@ -160,7 +160,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
             folders=paths.Properties().Select(p=>p.Name).ToArray();
         }
         var candidate=WardrobeStore.MigrateFromDesigns(Document(),WardrobeStore.ListSavedDesigns(GlamourerDirectory),folders,GlamourerDesign);
-        if(File.Exists(file) && !File.Exists(file+".pre-local.bak"))File.Copy(file,file+".pre-local.bak");
+        if(File.Exists(file) && !File.Exists(file+".pre-local.bak"))Aether.IO.AtomicFile.Copy(file,file+".pre-local.bak",overwrite:false);
         Commit(candidate);
     }
 
@@ -210,20 +210,20 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private bool PrepareLocationAssignments(JObject document)
     {
         if(document["Assignments"] is not JObject bindings || !WardrobeLocationPolicy.Migrate(bindings,locations.Canonical))return false;
-        if(File.Exists(file) && !File.Exists(file+".pre-locations-v2.bak"))File.Copy(file,file+".pre-locations-v2.bak");
+        if(File.Exists(file) && !File.Exists(file+".pre-locations-v2.bak"))Aether.IO.AtomicFile.Copy(file,file+".pre-locations-v2.bak",overwrite:false);
         return true;
     }
     private bool PrepareFolderTrees(JObject document)
     {
         if(!WardrobeStore.IsLocal(document) || document["AppearanceFolders"] is JArray)return false;
-        if(File.Exists(file) && !File.Exists(file+".pre-separated-trees.bak"))File.Copy(file,file+".pre-separated-trees.bak");
+        if(File.Exists(file) && !File.Exists(file+".pre-separated-trees.bak"))Aether.IO.AtomicFile.Copy(file,file+".pre-separated-trees.bak",overwrite:false);
         return WardrobeFolderTrees.Migrate(document);
     }
     private void Persist(JObject document)
     {
         PrepareLocationAssignments(document);PrepareFolderTrees(document);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file+".tmp",document.ToString());File.Move(file+".tmp",file,true);
+        Aether.IO.AtomicFile.WriteAllText(file,document.ToString());
     }
     private void Write()
     {

@@ -16,8 +16,8 @@ internal static class FormStateChecks
         var retired=JObject.Parse("""{"integration:aetherform.integration.aetherstripe":"Hair","integration:aetherform.integration.aethertuft":"Highlights","appearance:ear-tips":"Highlights"}""");
         WardrobeFormState.RemoveLegacy(retired);
         if(retired.Count!=1||retired.Value<string>("appearance:ear-tips")!="Highlights")throw new Exception("Removing standalone integrations changed native ear tips.");
-        var snapshot=JObject.Parse("""{"Revision":"original","Tails":"Everyone","Ears":"Self","ReplacementEars":true}""");
-        var draft=WardrobeFormState.GlobalValues(snapshot);draft["Tails"]="Off";
-        if(snapshot.Value<string>("Tails")!="Everyone"||draft.ContainsKey("appearance:ear-tips")||draft.Count!=3)throw new Exception("Global draft changed live settings or included preset options.");
+        var snapshot=new JObject{["Revision"]="original",["CollectionTargets"]=true,["Tails"]="[\"collection-a\",\"collection-b\"]",["Ears"]="[]",["ReplacementEars"]=true};
+        var draft=WardrobeFormState.GlobalValues(snapshot);draft["Tails"]="[]";
+        if(!WardrobeFormState.CollectionValues(snapshot.Value<string>("Tails")!).SequenceEqual(["collection-a","collection-b"])||draft.ContainsKey("appearance:ear-tips")||draft.Count!=3)throw new Exception("Global draft changed multi-collection selections or included preset options.");
     }
 }

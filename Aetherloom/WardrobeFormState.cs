@@ -15,5 +15,10 @@ internal static class WardrobeFormState
         if(!multiColor)foreach(var property in state.Properties().Where(p=>p.Name.StartsWith(WardrobeOverlays.Prefix,StringComparison.Ordinal)&&p.Name.Contains(":custom:",StringComparison.Ordinal)).ToArray())property.Remove();
         return state;
     }
-    internal static JObject GlobalValues(JObject snapshot)=>new(){["Tails"]=snapshot.Value<string>("Tails")??"Off",["Ears"]=snapshot.Value<string>("Ears")??"Off",["ReplacementEars"]=(snapshot.Value<bool?>("ReplacementEars")??true)?"true":"false"};
+    internal static string[] CollectionValues(string encoded)
+    {
+        try{return Newtonsoft.Json.JsonConvert.DeserializeObject<string[]>(encoded)??[];}
+        catch(Newtonsoft.Json.JsonException){return [];}
+    }
+    internal static JObject GlobalValues(JObject snapshot)=>new(){["Tails"]=snapshot.Value<string>("Tails")??"[]",["Ears"]=snapshot.Value<string>("Ears")??"[]",["ReplacementEars"]=(snapshot.Value<bool?>("ReplacementEars")??true)?"true":"false"};
 }

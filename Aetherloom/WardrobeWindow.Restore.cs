@@ -46,6 +46,7 @@ internal sealed partial class WardrobeWindow
         if(!HasCharacter)return true;
         if(equipmentCharacter!=ownership.Character)
         {equipmentCharacter=ownership.Character;followedEquipment=pendingEquipment=null;}
+        if(!ReconnectLiveForm(out result))return false;
         var items=ReadEquipped();
         if(items==null)return true; // A partially loaded inventory is not an empty outfit.
         var mask=EquipmentSignature(items);

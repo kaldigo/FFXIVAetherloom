@@ -29,11 +29,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- Aetherloom/WardrobeExceptions.json Aetherloom/WardrobeSources.json Aetherloom/WardrobeDutySources.json Aetherloom/WardrobeGearSources.json; then exit 0; fi
+          if git diff --quiet -- Aetherloom/WardrobeExceptions.json Aetherloom/WardrobeSources.json Aetherloom/WardrobeDutySources.json Aetherloom/WardrobeGearSources.json Aetherloom/WardrobePvPSeries.json; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           printf '%s\n' 'Refresh Mog Station and event exemptions from current acquisition sources.' > docs/changelog.md
-          git add Aetherloom/WardrobeExceptions.json Aetherloom/WardrobeSources.json Aetherloom/WardrobeDutySources.json Aetherloom/WardrobeGearSources.json docs/changelog.md
+          git add Aetherloom/WardrobeExceptions.json Aetherloom/WardrobeSources.json Aetherloom/WardrobeDutySources.json Aetherloom/WardrobeGearSources.json Aetherloom/WardrobePvPSeries.json docs/changelog.md
           git commit -m 'Refresh wardrobe acquisition exemptions'
           git push origin HEAD:main
           gh workflow run release-fork.yml --ref main -f source_commit="$(git rev-parse HEAD)"

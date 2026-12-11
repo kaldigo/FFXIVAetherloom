@@ -62,7 +62,7 @@ internal sealed partial class WardrobeWindow
         {
             var candidate=(JObject)Document().DeepClone();
             if(!WardrobeAppearance.MigrateBases(candidate,GlamourerDesign))return;
-            if(File.Exists(file) && !File.Exists(file+".pre-appearances.bak"))File.Copy(file,file+".pre-appearances.bak");
+            if(File.Exists(file) && !File.Exists(file+".pre-appearances.bak"))Aether.IO.AtomicFile.Copy(file,file+".pre-appearances.bak",overwrite:false);
             Commit(candidate);
         }
         finally{appearanceMigration=false;}
@@ -102,6 +102,7 @@ internal sealed partial class WardrobeWindow
     }
     public IEnumerable<WardrobeSetting> GearSettings(uint item)
     {
+        if(WardrobeWeapons.IsEmptyItem(item)){GearConfigurationStatus="Choose an item to see its refit settings.";return [];}
         form??=new(plugin);var options=form.Options(EffectiveForm(design),item);GearConfigurationStatus=options.Value<string>("Status")??form.Status;
         return options["Settings"]?.ToObject<WardrobeSetting[]>()??[];
     }
@@ -129,11 +130,22 @@ internal sealed partial class WardrobeWindow
         ((JObject)(design["Aetherform"]??=new JObject()))[key]=value;formKey="";formOptions=new();Save();
     }
     private JObject? appliedFormPlan;
+    private string appliedFormSession="";
+    private long nextFormReconnect;
+    private bool ReconnectLiveForm(out string error)
+    {
+        error="";
+        if(appliedFormPlan==null||Environment.TickCount64<nextFormReconnect)return true;
+        nextFormReconnect=Environment.TickCount64+2000;
+        form??=new(plugin);
+        var session=form.Session;
+        return session.Length==0||session==appliedFormSession||ApplyFormPlan(appliedFormPlan,out error);
+    }
     private bool ApplyFormPlan(JObject plan,out string error)
     {
         form??=new(plugin);
         bool success=form.Apply("Aetherloom.Live",0,EffectiveForm(plan),plan["GearSettings"] as JObject??new(),out error);
-        if(success)appliedFormPlan=(JObject)plan.DeepClone();
+        if(success){appliedFormPlan=(JObject)plan.DeepClone();appliedFormSession=form.Session;}
         return success;
     }
     private void ReleaseLiveForm(){appliedFormPlan=null;form?.Release("Aetherloom.Live");}

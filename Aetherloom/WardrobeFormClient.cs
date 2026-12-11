@@ -8,6 +8,10 @@ namespace Aetherloom;
 internal sealed class WardrobeFormClient(IDalamudPluginInterface plugin)
 {
     internal string Status {get;private set;}="Aetherform integration is unavailable.";
+    internal string Session
+    {
+        get{var capabilities=Capabilities();var session=capabilities.Value<string>("Session")??"";return session.Length==0?"":session+"|"+capabilities.Value<string>("Revision");}
+    }
     internal JObject Capabilities()
     {
         try{var ipc=plugin.GetIpcSubscriber<string>("Aetherform.GetAppearanceCapabilities.V1");return ipc.HasFunction?JObject.Parse(ipc.InvokeFunc()):new();}

@@ -1,0 +1,25 @@
+name: Check testing source
+on:
+  push:
+    branches: [testing]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aetherloom-testing
+  cancel-in-progress: false
+jobs:
+  testing:
+    if: github.repository == 'kaldigo/FFXIVAetherloom'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/build
+        with:
+          release-version: '0.0.0.0'
