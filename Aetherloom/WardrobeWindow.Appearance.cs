@@ -150,6 +150,7 @@ internal sealed partial class WardrobeWindow
     }
     private void ReleaseLiveForm(){appliedFormPlan=null;form?.Release("Aetherloom.Live");}
     internal void CloseForm(){ReleaseLiveForm();ReleasePreviewResources();}
+    internal void DisposePreviewCollections()=>previewCollections?.Dispose();
     private int previewBindingActor=-1;
     private nint previewBindingAddress;
     private string previewBindingName="";
@@ -162,21 +163,22 @@ internal sealed partial class WardrobeWindow
                 return "Refusing to bind an unowned or portrait-only preview actor.";
             var state=outfit["Aetherform"] as JObject??new();var gear=outfit["GearSettings"] as JObject??new();
             form??=new(plugin);
-            bool direct=!form.NativeAppearance && !state.Properties().Any(p=>p.Name!="$race") && !gear.Properties().Any(p=>p.Value is JObject {Count:>0});
+            bool direct=!form.HasWardrobeApi || !form.NativeAppearance && !state.Properties().Any(p=>p.Name!="$race") && !gear.Properties().Any(p=>p.Value is JObject {Count:>0});
             var parentEndpoint=plugin.GetIpcSubscriber<int,int,int>("Penumbra.SetCutsceneParentIndex.V5");
             if(!parentEndpoint.HasFunction)return direct?"":"Penumbra is required for preview-only Aetherform settings.";
             if(previewParent!=direct || previewBindingActor!=actor || previewBindingAddress!=obj.Address)
             {
                 form?.Release("Aetherloom.Preview");
-                int code=parentEndpoint.InvokeFunc(actor,direct?0:-1);
+                previewCollections?.Release();
+                // A parent of 0 also aliases this actor to the player in Glamourer.
+                // Both resource paths must keep the preview identity independent.
+                int code=parentEndpoint.InvokeFunc(actor,-1);
                 if(code is not (0 or 1))return "Penumbra preview parent binding failed (code "+code+").";
                 previewBindingActor=actor;previewBindingAddress=obj.Address;previewBindingName=obj.Name.TextValue;previewParent=direct;
             }
             if(direct)
             {
-                var source=plugin.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(0);
-                var target=plugin.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(actor);
-                return source.Item1 && target.Item1 && source.Item3.Item1==target.Item3.Item1?"":"The preview has not inherited your character's Penumbra collection.";
+                return previewCollections?.Ensure(actor)??"The isolated preview collection is unavailable.";
             }
             form??=new(plugin);
             form.Apply("Aetherloom.Preview",actor,state,gear,out var error);return error;
@@ -185,6 +187,7 @@ internal sealed partial class WardrobeWindow
     }
     private void ReleasePreviewResources()
     {
+        previewCollections?.Release();
         form?.Release("Aetherloom.Preview");
         try
         {

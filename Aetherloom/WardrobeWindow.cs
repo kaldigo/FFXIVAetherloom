@@ -27,6 +27,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private readonly IChatGui chat;
     private readonly WardrobePlateWriter plates;
     private readonly CharacterPreview preview;
+    private readonly PreviewCollection? previewCollections;
     private readonly WardrobeLayout layout;
     private readonly string file;
     private JObject saved=new(), design=new();
@@ -70,10 +71,11 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private JObject Plans= new();
     private JObject assignments=new();
     public IEnumerable<WardrobeDye> Dyes=>dyes;
-    public WardrobeWindow(IDalamudPluginInterface plugin,IDataManager data,WardrobeOwnership ownership,CharacterPreview preview,ITextureProvider textures,IObjectTable objects,WardrobePlateWriter plates,IChatGui chat,IClientState client)
+    public WardrobeWindow(IDalamudPluginInterface plugin,IDataManager data,WardrobeOwnership ownership,CharacterPreview preview,ITextureProvider textures,IObjectTable objects,WardrobePlateWriter plates,IChatGui chat,IClientState client,IPluginLog log)
         :base("Aetherloom",WindowShell.HostFlags)
     {
         this.client=client;this.chat=chat;this.plates=plates;locations=new(data);this.plugin=plugin;this.data=data;this.ownership=ownership;this.preview=preview;this.textures=textures;this.objects=objects;
+        previewCollections=new(new PreviewCollectionApi(plugin),plugin.GetPluginConfigDirectory(),message=>log.Warning("{Message}",message));
         Size=new Vector2(1180,730);SizeCondition=ImGuiCond.FirstUseEver;
         SizeConstraints=new WindowSizeConstraints{MinimumSize=new(1000,500),MaximumSize=new(float.MaxValue)};
         file=Path.Combine(plugin.GetPluginConfigDirectory(),"wardrobe-plans.json");

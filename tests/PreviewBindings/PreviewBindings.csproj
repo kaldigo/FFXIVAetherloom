@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><Reference Include="Newtonsoft.Json" HintPath="$(APPDATA)/XIVLauncher/addon/Hooks/dev/Newtonsoft.Json.dll" /></ItemGroup>
+</Project>

@@ -139,6 +139,8 @@ Aetherloom owns preview actors and requests the appropriate configuration throug
 
 Proposed technical approach: an isolated preview collection/context with the intended body, compatible existing refits and preview settings. Prototype collection assignment and resource resolution on the current CharaView actor before committing to that approach. Previewing or cancelling must not change the live character, collection settings or saved design. Missing Aetherform or unavailable refits should leave basic wardrobe controls usable and clearly identify which optional preview capability is unavailable.
 
+Without Aetherform, the preview now receives a temporary collection containing the player's effective enabled/disabled mod settings, priorities and options (including inherited and temporary choices). No mod files are copied. The preview must never be parented to the player: Glamourer resolves that parent link as the same character identity. Refresh changed source settings, delete only owned collections on close, setup failure and unload, and retain a recovery journal for failed cleanup or crashes. Recovery skips journals belonging to other active game clients. Native confirmation of local Apply, redraw and sync isolation remains required.
+
 ## Visual proposals
 
 Generated concepts live in [the next-feature mockup folder](wardrobe/next-features/README.md). They use the existing Aetherglass navy/slate palette, teal selection, compact controls, text/tree sidebar and full-height right preview. They are design references, not screenshots of implemented features.

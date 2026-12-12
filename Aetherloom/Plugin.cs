@@ -26,7 +26,7 @@ public sealed class Plugin : IDalamudPlugin
         ownership = new(framework, player, client, plugin, data, log, gameGui, addons);
         preview = new(framework, gameGui, conditions, objects, addons, log, data, textures, scanner, plugin);
         plates = new(framework, gameGui, data, log);
-        window = new(plugin, data, ownership, preview, textures, objects, plates, chat, client);
+        window = new(plugin, data, ownership, preview, textures, objects, plates, chat, client, log);
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.DesignItemEndpoint).RegisterFunc(window.GetDesignItemIds);
         plugin.GetIpcProvider<uint[]>(WardrobeWindow.FavouriteDesignItemEndpoint).RegisterFunc(window.GetFavouriteDesignItemIds);
         plugin.GetIpcProvider<bool>("Aetherloom.GetAssignmentMode").RegisterFunc(()=>window.AssignmentMode);
@@ -73,6 +73,7 @@ public sealed class Plugin : IDalamudPlugin
         window.DisposeImports();
         window.CloseForm();
         preview.Dispose();
+        window.DisposePreviewCollections();
         ownership.Dispose();
     }
 }
