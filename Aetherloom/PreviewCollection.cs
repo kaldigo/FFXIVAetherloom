@@ -50,14 +50,7 @@ internal sealed class PreviewCollection:IDisposable
     private void Save()
     {
         if(owned.Count==0){File.Delete(journal);return;}
-        Directory.CreateDirectory(directory);
-        string staging=journal+"."+Guid.NewGuid().ToString("N")+".tmp";
-        try
-        {
-            File.WriteAllText(staging,JsonSerializer.Serialize(new Journal(pid,started,owner,owned.Order().ToArray())));
-            File.Move(staging,journal,true);
-        }
-        finally {if(File.Exists(staging))File.Delete(staging);}
+        Aether.IO.AtomicFile.WriteAllText(journal,JsonSerializer.Serialize(new Journal(pid,started,owner,owned.Order().ToArray())));
     }
     private bool Delete(Guid id)
     {
