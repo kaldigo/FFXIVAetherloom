@@ -32,6 +32,9 @@ try
     Check(Api.DisabledCopied && Api.OptionsCopied,"Disabled mods, priorities or selected options changed.");
     var first=Api.Target;
     Check((string)Call("ConfigurePreviewForm",200,new JObject())! == "" && Api.Created==1,"Repeated preview failed or recreated its collection.");
+    Api.Parent=0; // A native reload or external provider reset the parent map.
+    Check((string)Call("ConfigurePreviewForm",200,new JObject())! == "" && Api.Parent==-1,
+        "An existing preview did not reassert its isolated identity.");
     Api.Revision=1;
     Check((string)Call("ConfigurePreviewForm",200,new JObject())! == "" && Api.Created==2 && Api.Deleted.Contains(first),"Changed live mod settings were not refreshed.");
     Call("ReleasePreviewResources");

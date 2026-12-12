@@ -170,12 +170,12 @@ internal sealed partial class WardrobeWindow
             {
                 form?.Release("Aetherloom.Preview");
                 previewCollections?.Release();
-                // A parent of 0 also aliases this actor to the player in Glamourer.
-                // Both resource paths must keep the preview identity independent.
-                int code=parentEndpoint.InvokeFunc(actor,-1);
-                if(code is not (0 or 1))return "Penumbra preview parent binding failed (code "+code+").";
-                previewBindingActor=actor;previewBindingAddress=obj.Address;previewBindingName=obj.Name.TextValue;previewParent=direct;
             }
+            // A parent of 0 also aliases this actor to the player in Glamourer.
+            // Reassert isolation after native reloads or a Penumbra restart too.
+            int code=parentEndpoint.InvokeFunc(actor,-1);
+            if(code is not (0 or 1))return "Penumbra preview parent binding failed (code "+code+").";
+            previewBindingActor=actor;previewBindingAddress=obj.Address;previewBindingName=obj.Name.TextValue;previewParent=direct;
             if(direct)
             {
                 return previewCollections?.Ensure(actor)??"The isolated preview collection is unavailable.";
