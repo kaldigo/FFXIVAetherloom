@@ -158,6 +158,9 @@ internal sealed unsafe class CharacterPreview : IDisposable
         var source=(Character*)actor.Address;
         var now=Environment.TickCount64;
         bool changed=!ReferenceEquals(desired,loadedDesign);
+        // Keep the existing view while the browser selection is still changing.
+        if(!ReferenceEquals(desired,pendingDesign)){pendingDesign=desired;settleAt=now+120;}
+        if(view!=null && changed && now<settleAt && copying==null)return;
         if(view==null || changed || now>=nextBaselineCheck || copying!=null)
         {
             if(source->GetCharacterBase()==null || !source->IsReadyToDraw())
@@ -484,6 +487,8 @@ internal sealed unsafe class CharacterPreview : IDisposable
         Release();
     }
 
+    private JObject? pendingDesign;
+    private long settleAt;
     private void Release()
     {
         cameraInput.EndDrag();
