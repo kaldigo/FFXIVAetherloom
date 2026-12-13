@@ -16,6 +16,9 @@ internal sealed class WardrobeAssignments : IDisposable
     private WardrobeAssignment? observed, applied;
     private long nextCheck;
     private int modeRevision;
+    private nint lastActor;
+    private uint lastTerritory,lastMap;
+    private long settleUntil,visibilityMismatch,verifyUntil;
     private nint finalizedActor;
     private string? lastError, lastContext;
 
@@ -46,9 +49,17 @@ internal sealed class WardrobeAssignments : IDisposable
         {
             var actor=objects.LocalPlayer;
             var finalized=Interlocked.Exchange(ref finalizedActor,0);
+            var address=actor?.Address??0;
+            if(address!=lastActor || client.TerritoryType!=lastTerritory || client.MapId!=lastMap)
+            {
+                lastActor=address;lastTerritory=client.TerritoryType;lastMap=client.MapId;
+                observed=applied=null;visibilityMismatch=0;settleUntil=now+900;verifyUntil=now+15000;
+            }
             if(modeRevision!=window.ModeRevision){observed=applied=null;modeRevision=window.ModeRevision;}
             if(actor==null || condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51])
-            {observed=applied=null;return;}
+            {observed=applied=null;settleUntil=now+900;verifyUntil=now+15000;visibilityMismatch=0;return;}
+            if(!window.AssignmentCharacterReady()){settleUntil=now+900;return;}
+            if(now<settleUntil)return;
             if(!window.AssignmentMode)
             {
                 observed=applied=null;
@@ -64,19 +75,24 @@ internal sealed class WardrobeAssignments : IDisposable
                 // Let the new actor/gearset settle, then resolve again before applying.
                 observed=target;
                 applied=null;
+                visibilityMismatch=0;
                 lastError=null;
                 return;
             }
             if(applied==target)
             {
-                if(!window.FollowEquippedSlots(out var followError))Retry(followError);
-                return;
+                if(!window.FollowEquippedSlots(out var followError)){Retry(followError);return;}
+                if(now>verifyUntil || condition[ConditionFlag.InCombat] || window.AssignmentWeaponMatches(target.Design)){visibilityMismatch=0;return;}
+                if(visibilityMismatch==0){visibilityMismatch=now+600;return;}
+                if(now<visibilityMismatch)return;
+                applied=null;visibilityMismatch=0;
             }
             var assignment=target;
             if(target.Design==Guid.Empty && !window.HasAppliedFields){applied=target;return;}
             if(window.ApplyDesignToCharacter(assignment.Design,out var result))
             {
                 applied=assignment;
+                if(verifyUntil<now)verifyUntil=now+5000;
                 lastError=null;
                 log.Debug($"Applied wardrobe assignment {assignment.Design} (job {assignment.Job}, zone {assignment.Zone}). {result}");
             }
