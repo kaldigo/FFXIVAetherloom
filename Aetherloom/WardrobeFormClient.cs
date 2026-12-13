@@ -12,6 +12,10 @@ internal sealed class WardrobeFormClient(IDalamudPluginInterface plugin)
     {
         get{var capabilities=Capabilities();var session=capabilities.Value<string>("Session")??"";return session.Length==0?"":session+"|"+capabilities.Value<string>("Revision");}
     }
+    internal bool HasWardrobeApi
+    {
+        get {try{return plugin.GetIpcSubscriber<string,int,string,string,string>("Aetherform.ApplyWardrobeContext.V1").HasFunction;}catch(IpcError){return false;}}
+    }
     internal JObject Capabilities()
     {
         try{var ipc=plugin.GetIpcSubscriber<string>("Aetherform.GetAppearanceCapabilities.V1");return ipc.HasFunction?JObject.Parse(ipc.InvokeFunc()):new();}

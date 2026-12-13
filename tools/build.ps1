@@ -13,6 +13,12 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 dotnet run --project tests/PreviewModel -c Release
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
+dotnet run --project tests/PreviewCollections -c Release
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+dotnet run --project tests/PreviewBindings -c Release -- $dll
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
 dotnet run --project tests/Imports -c Release
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 dotnet run --project tests/Ownership -c Release

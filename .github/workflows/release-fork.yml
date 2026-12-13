@@ -42,7 +42,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           internal-name: Aetherloom
-          minimum-version: '0.1.0.82'
+          minimum-version: '0.1.0.91'
           source-commit: ${{ inputs.source_commit || github.sha }}
           tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       - name: Build and test exact source
