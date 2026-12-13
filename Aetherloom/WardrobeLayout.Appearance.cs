@@ -97,7 +97,7 @@ internal sealed partial class WardrobeLayout
         if(wardrobe.AppearanceMode)WorkspacePanels.Note("Options supplied by Aetherform",wardrobe.AetherformStatus,italic:true);
         void DrawGroups(IEnumerable<WardrobeSetting> values)
         {
-            foreach(var group in values.GroupBy(s=>!wardrobe.AppearanceMode && s.Group is "Body detail" or "Nails"?"Body detail overrides":s.Group)){
+            foreach(var group in values.GroupBy(s=>s.Section??(!wardrobe.AppearanceMode && s.Group is "Body detail" or "Nails"?"Body detail overrides":s.Group))){
                 void Content(){
                     var remaining=group.ToList();
                     foreach(var setting in remaining.Where(s=>s.Group!="Nails" || s.Kind=="Choice").ToArray()){DrawFormSetting(setting);remaining.Remove(setting);}

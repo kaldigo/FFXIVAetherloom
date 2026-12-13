@@ -48,7 +48,7 @@ internal sealed partial class WardrobeWindow
         var result=WardrobeAppearance.MergeSettings(preset?["Aetherform"] as JObject,plan["Aetherform"] as JObject);
         WardrobeFormState.RemoveLegacy(result);
         if(result.Count>0)result["$race"]=((preset?["Customize"]?["Race"]?.Value<int>("Value"))??(plan["Customize"]?["Race"]?.Value<int>("Value"))??VisibleRace()).ToString();
-        if(result.Properties().Any(k=>k.Name.StartsWith("shape:",StringComparison.Ordinal)))
+        if(result.Properties().Any(k=>k.Name.StartsWith("shape:",StringComparison.Ordinal)) || preset?["Customize"]?["Gender"]!=null || plan["Customize"]?["Gender"]!=null)
         {
             var visible=CaptureAppearance();
             foreach(var field in new[]{"Gender","Clan"})
