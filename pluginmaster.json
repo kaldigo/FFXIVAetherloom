@@ -3,7 +3,7 @@
     "Author": "kaldigo",
     "Name": "Aetherloom",
     "InternalName": "Aetherloom",
-    "AssemblyVersion": "0.1.0.84",
+    "AssemblyVersion": "0.1.0.92",
     "Description": "Inspect Glamourer designs against the current character's carried and stored equipment.",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
@@ -14,10 +14,10 @@
     "Punchline": "Plan outfits from your FFXIV wardrobe.",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/kaldigo/FFXIVAetherloom",
-    "IconUrl": "https://raw.githubusercontent.com/kaldigo/FFXIVAetherloom/v0.1.0.84/assets/icon.png",
-    "Changelog": "Fix missing completed-duty eligibility for Mistwake armour and accessories, including the Cloak of Scouting. Add reviewed loot mappings validated against exact game item and duty identities so upstream data gaps cannot erase them on refresh. Items qualify only with Completed duty drops enabled and Mistwake completed.",
-    "DownloadLinkInstall": "https://github.com/kaldigo/FFXIVAetherloom/releases/download/v0.1.0.84/Aetherloom.zip",
-    "DownloadLinkUpdate": "https://github.com/kaldigo/FFXIVAetherloom/releases/download/v0.1.0.84/Aetherloom.zip",
-    "DownloadLinkTesting": "https://github.com/kaldigo/FFXIVAetherloom/releases/download/v0.1.0.84/Aetherloom.zip"
+    "IconUrl": "https://raw.githubusercontent.com/kaldigo/FFXIVAetherloom/v0.1.0.92/assets/icon.png",
+    "Changelog": "Isolate wardrobe previews when Aetherform is absent. Use an owned temporary Penumbra collection containing the player\u2019s effective mod settings, priorities and selected options; copy no mod files and never link the preview identity to the live player. Refresh changed settings and clean up collections on close, failure and unload, with journal recovery after crashes. Add actual window/IPC and collection lifecycle regression checks. Native local-application and sync behavior still requires in-game confirmation.",
+    "DownloadLinkInstall": "https://github.com/kaldigo/FFXIVAetherloom/releases/download/v0.1.0.92/Aetherloom.zip",
+    "DownloadLinkUpdate": "https://github.com/kaldigo/FFXIVAetherloom/releases/download/v0.1.0.92/Aetherloom.zip",
+    "DownloadLinkTesting": "https://github.com/kaldigo/FFXIVAetherloom/releases/download/v0.1.0.92/Aetherloom.zip"
   }
 ]
