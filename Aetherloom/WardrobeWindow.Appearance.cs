@@ -48,6 +48,12 @@ internal sealed partial class WardrobeWindow
         var result=WardrobeAppearance.MergeSettings(preset?["Aetherform"] as JObject,plan["Aetherform"] as JObject);
         WardrobeFormState.RemoveLegacy(result);
         if(result.Count>0)result["$race"]=((preset?["Customize"]?["Race"]?.Value<int>("Value"))??(plan["Customize"]?["Race"]?.Value<int>("Value"))??VisibleRace()).ToString();
+        if(result.Properties().Any(k=>k.Name.StartsWith("shape:",StringComparison.Ordinal)))
+        {
+            var visible=CaptureAppearance();
+            foreach(var field in new[]{"Gender","Clan"})
+                result["$"+field.ToLowerInvariant()]=(preset?["Customize"]?[field]?.Value<int>("Value")??plan["Customize"]?[field]?.Value<int>("Value")??visible[field]?.Value<int>("Value")??-1).ToString();
+        }
         return result;
     }
     private void IndexAppearanceBases()
@@ -84,7 +90,12 @@ internal sealed partial class WardrobeWindow
         if(key==formKey && Environment.TickCount64<nextFormRefresh && formOptions.Count>0)return;
         nextFormRefresh=Environment.TickCount64+1200;
         formKey=key;
-        var next=form.Options(EffectiveForm(design));
+        var query=EffectiveForm(design);
+        query["$race"]=CurrentAppearanceRace().ToString();
+        var visible=CaptureAppearance();
+        foreach(var field in new[]{"Gender","Clan"})
+            query["$"+field.ToLowerInvariant()]??=((AppearanceMode?Look[field]?.Value<int>("Value"):null)??visible[field]?.Value<int>("Value")??-1).ToString();
+        var next=form.Options(query);
         if(form.OverlayLists)overlayCatalogue=form.OverlayCatalogue(EffectiveForm(design));else overlayCatalogue=new();
         if(next.Value<string>("Revision")!=formOptions.Value<string>("Revision"))projection=null;
         formOptions=next;
