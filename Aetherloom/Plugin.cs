@@ -73,6 +73,7 @@ public sealed class Plugin : IDalamudPlugin
         assignments.Dispose();
         plates.Dispose();
         window.DisposeImports();
+        window.FlushEdits();
         window.CloseForm();
         preview.Dispose();
         window.DisposePreviewCollections();

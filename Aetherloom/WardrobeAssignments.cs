@@ -14,7 +14,7 @@ internal sealed class WardrobeAssignments : IDisposable
     private readonly IPluginLog log;
     private readonly IDalamudPluginInterface plugin;
     private WardrobeAssignment? observed, applied;
-    private long nextCheck;
+    private long nextCheck,nextMaintenance;
     private int modeRevision;
     private nint lastActor;
     private uint lastTerritory,lastMap;
@@ -43,10 +43,16 @@ internal sealed class WardrobeAssignments : IDisposable
     private void Update(IFramework _)
     {
         var now=Environment.TickCount64;
+        if(now>=nextMaintenance)
+        {
+            nextMaintenance=now+100;
+            window.AdvanceWork(now);
+        }
         if(now<nextCheck)return;
         nextCheck=now+300;
         try
         {
+            window.CheckCharacter();
             var actor=objects.LocalPlayer;
             var finalized=Interlocked.Exchange(ref finalizedActor,0);
             var address=actor?.Address??0;
@@ -60,20 +66,21 @@ internal sealed class WardrobeAssignments : IDisposable
             {observed=applied=null;settleUntil=now+900;verifyUntil=now+15000;visibilityMismatch=0;return;}
             if(!window.AssignmentCharacterReady()){settleUntil=now+900;return;}
             if(now<settleUntil)return;
+            if(window.AdvanceManual(now))return;
             if(!window.AssignmentMode)
             {
-                observed=applied=null;
+                window.CancelAssignment();observed=applied=null;
                 if(!window.FollowEquippedSlots(out var followError))Retry(followError);
                 return;
             }
             if(!window.TryAssignment(actor.ClassJob.RowId,client.TerritoryType,client.MapId,out var target))
-            {observed=applied=null;return;}
+            {window.CancelAssignment();observed=applied=null;return;}
             var context=$"{window.AssignmentContext}; job {target.Job}; design {target.Design}";
             if(lastContext!=context){log.Information("Wardrobe assignment resolved: "+context);lastContext=context;}
             if(target!=observed || (finalized!=0 && finalized==actor?.Address))
             {
                 // Let the new actor/gearset settle, then resolve again before applying.
-                observed=target;
+                window.CancelAssignment();observed=target;
                 applied=null;
                 visibilityMismatch=0;
                 lastError=null;
@@ -88,8 +95,11 @@ internal sealed class WardrobeAssignments : IDisposable
                 applied=null;visibilityMismatch=0;
             }
             var assignment=target;
-            if(target.Design==Guid.Empty && !window.HasAppliedFields){applied=target;return;}
-            if(window.ApplyDesignToCharacter(assignment.Design,out var result))
+            if(!ApplyRequest.NeedsApply(target.Design,target.Appearance,window.HasAppliedFields,window.HasLiveForm))
+            {applied=target;return;}
+            var outcome=window.ApplyAssignment(assignment,out var result);
+            if(outcome==ApplyOutcome.Pending||outcome==ApplyOutcome.TimedOut&&result.Length==0)return;
+            if(outcome==ApplyOutcome.Applied)
             {
                 applied=assignment;
                 if(verifyUntil<now)verifyUntil=now+5000;
@@ -102,7 +112,7 @@ internal sealed class WardrobeAssignments : IDisposable
 
         void Retry(string error)
         {
-            bool preparing=error.StartsWith("Preparing ",StringComparison.Ordinal)||error.EndsWith("assets are still loading.",StringComparison.Ordinal);
+            bool preparing=FormReply.Pending(error);
             nextCheck=now+(preparing?500:2500);
             if(lastError!=error && !preparing && error!="Waiting for equipped gear.")
             {log.Warning($"Wardrobe assignment is waiting: {error}");window.ReportError("Could not apply wardrobe assignment: "+error);}

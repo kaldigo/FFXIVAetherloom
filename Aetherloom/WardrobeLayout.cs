@@ -77,6 +77,7 @@ internal interface IWardrobe
     bool Create(string name,string folder);
     bool CreateFolder(string parent,string name);
     bool ImportBusy { get; }
+    void CancelImport(){}
     string ImportStatus { get; }
     void StartImport(bool fromPlates,string url,string parent);
     void MoveDesign(Guid id,string folder);
@@ -115,6 +116,7 @@ internal interface IWardrobe
     void DismissReview(string key){}
     bool HasCharacter {get;}
     bool BypassOwnership {get;set;}
+    bool Applying=>false;
     void ApplyToCharacter();
     bool CanCopyPlate=>false;
     string PlateStatus=>"Open Glamour Plate Creation at a dresser or armoire first.";
@@ -284,6 +286,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
             ImGui.TextWrapped("Copy saved plates and folders into the Glamaholic folder. Existing imports are skipped.");
             if(ImGui.Button("Import saved library"))wardrobe.StartImport(true,"","");
             ImGui.EndDisabled();
+            if(wardrobe.ImportBusy&&ImGui.Button("Cancel import"))wardrobe.CancelImport();
             if(wardrobe.ImportStatus.Length>0){ImGui.Spacing();ImGui.TextWrapped(wardrobe.ImportStatus);}
             WorkspaceControls.EndPicker();
         }
@@ -597,7 +600,7 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         }
         ImGui.SetCursorPosY(ImGui.GetWindowHeight()-16*S-30*S);
         ImGui.BeginDisabled(!wardrobe.HasCharacter||wardrobe.Selected==Guid.Empty);
-        if(WorkspacePanels.PrimaryButton(wardrobe.AppearanceMode?"Apply appearance":"Apply to character",new Vector2(Math.Max(80*S,(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)/2),30*S)))wardrobe.ApplyToCharacter();
+        if(WorkspacePanels.PrimaryButton(wardrobe.Applying?"Applying…":wardrobe.AppearanceMode?"Apply appearance":"Apply to character",new Vector2(Math.Max(80*S,(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)/2),30*S)))wardrobe.ApplyToCharacter();
         ImGui.EndDisabled();ImGui.SameLine();ImGui.BeginDisabled(!wardrobe.HasCharacter);
         if(ImGui.Button("Reset character",new Vector2(Math.Max(80*S,ImGui.GetContentRegionAvail().X),30*S)))wardrobe.ResetCharacter();
         ImGui.EndDisabled();

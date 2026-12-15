@@ -5,18 +5,20 @@ namespace Aetherloom;
 internal sealed partial class WardrobeWindow
 {
     private JObject overlayCatalogue=new();
+    private WardrobeOverlayDefinition[] overlayDefinitions=[];
+    private WardrobeOverlayRow[] overlayRows=[];
     public bool OverlayListSupported {get{form??=new(plugin);return form.OverlayLists;}}
-    public string OverlayStatus=>overlayCatalogue.Value<string>("Status")??"";
+    public string OverlayStatus=>FormReply.VisibleStatus(overlayCatalogue.Value<string>("Status")??"");
     public bool OverlaysInherited=>!AppearanceMode&&!FormState.Properties().Any(p=>WardrobeOverlays.IsKey(p.Name));
     public IEnumerable<WardrobeOverlayDefinition> OverlayDefinitions
     {
-        get{RefreshForm();return overlayCatalogue["Definitions"]?.ToObject<WardrobeOverlayDefinition[]>()??[];}
+        get{RefreshForm();return overlayDefinitions;}
     }
     public IEnumerable<WardrobeOverlayRow> OverlayRows
     {
         get
         {
-            RefreshForm();return WardrobeOverlays.Rows(EffectiveForm(design),overlayCatalogue["Rows"]?.ToObject<WardrobeOverlayRow[]>()??[],overlayCatalogue["Definitions"]?.ToObject<WardrobeOverlayDefinition[]>()??[]);
+            RefreshForm();return overlayRows;
         }
     }
     public void SetOverlayOverride(bool enabled)
@@ -24,7 +26,7 @@ internal sealed partial class WardrobeWindow
         if(Selected==Guid.Empty)return;
         var rows=OverlayRows.ToArray();var target=(JObject)(design["Aetherform"]??=new JObject());
         if(enabled)WardrobeOverlays.Snapshot(target,rows);else WardrobeOverlays.Inherit(target);
-        formKey="";Save();
+        nextFormRefresh=0;Save();
     }
     private void EditOverlays(Action<JObject,WardrobeOverlayRow[]> edit)
     {
@@ -33,7 +35,7 @@ internal sealed partial class WardrobeWindow
         {
             var rows=OverlayRows.ToArray();var target=(JObject)(design["Aetherform"]??=new JObject());
             var next=(JObject)target.DeepClone();WardrobeOverlays.Snapshot(next,rows);edit(next,rows);
-            design["Aetherform"]=next;formKey="";Save();
+            design["Aetherform"]=next;nextFormRefresh=0;Save();
         }
         catch(System.IO.InvalidDataException ex){Message=ex.Message;}
     }

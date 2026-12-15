@@ -10,12 +10,11 @@ internal sealed partial class WardrobeWindow
 {
     private readonly HttpClient importHttp = new() { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 2_000_000 };
     private Task<WardrobeImport>? loading;
-    private WardrobeImport? importing;
-    private string destination = "";
-    private int folderIndex, plateIndex, created, skipped;
-    private readonly HashSet<string> importFolders = new(StringComparer.OrdinalIgnoreCase);
-    private Guid firstImported;
-    public bool ImportBusy => loading != null || importing != null;
+    private CancellationTokenSource? importStop;
+    private readonly object sheetAccess=new();
+    private string destination="";
+    private bool fromLibrary;
+    public bool ImportBusy=>loading!=null;
     public string ImportStatus { get; private set; } = "";
 
     public void StartImport(bool fromPlates, string url, string parent)
@@ -24,100 +23,71 @@ internal sealed partial class WardrobeWindow
         try
         {
             if(!LocalReady){ImportStatus="Waiting for the wardrobe migration.";return;}
-            destination = fromPlates ? WardrobeLibrary.PathFor("","Glamaholic") : parent;
-            folderIndex = plateIndex = created = skipped = 0;
-            firstImported = Guid.Empty;
-            importFolders.Clear();
-            importFolders.UnionWith(Folders);
+            if(AppearanceMode)throw new InvalidOperationException("Switch to outfits to import gear.");
+            fromLibrary=fromPlates;
+            destination=fromPlates?WardrobeLibrary.PathFor("","Glamaholic"):parent;
+            importStop=new();
+            var token=importStop.Token;
             if (fromPlates)
             {
                 var path = Path.Combine(plugin.ConfigFile.DirectoryName!,"Glamaholic.json");
                 if (!File.Exists(path)) throw new FileNotFoundException("No saved Glamaholic library was found in this Dalamud profile.");
-                loading = Task.Run(() => WardrobeImport.Glamaholic(File.ReadAllText(path)));
+                loading = Task.Run(async ()=>WardrobeImport.Glamaholic(await File.ReadAllTextAsync(path,token).ConfigureAwait(false),token),token);
             }
             else
-                loading = LoadCollection(WardrobeImport.CollectionId(url));
+                loading = LoadCollection(WardrobeImport.CollectionId(url),token);
             ImportStatus = fromPlates ? "Reading Glamaholic library…" : "Loading Eorzea Collection outfit…";
         }
-        catch (Exception ex) { ImportStatus = "Import failed."; Message=ex.Message; }
+        catch (Exception ex) { CancelImport();ImportStatus = "Import failed."; Message=ex.Message; }
     }
 
-    private async Task<WardrobeImport> LoadCollection(uint id)
+    private async Task<WardrobeImport> LoadCollection(uint id,CancellationToken token)
     {
         var items=data.GetExcelSheet<Item>(ClientLanguage.English);
         var dyes=data.GetExcelSheet<Stain>(ClientLanguage.English);
         using var request = new HttpRequestMessage(HttpMethod.Get,$"https://ffxiv.eorzeacollection.com/api/glamour/{id}");
         request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
-        using var response = await importHttp.SendAsync(request).ConfigureAwait(false);
+        using var response = await importHttp.SendAsync(request,token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-        return WardrobeImportData.Resolve(id,json,items,dyes);
+        var json = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+        lock(sheetAccess)
+        {
+            token.ThrowIfCancellationRequested();
+            return WardrobeImportData.Resolve(id,json,items,dyes,token);
+        }
     }
 
     private void AdvanceImport()
     {
+        if(loading is not {IsCompleted:true} finished)return;
+        loading=null;
+        importStop?.Dispose();importStop=null;
         try
         {
-            if (loading is { IsCompleted:true } finished)
-            {
-                loading = null;
-                importing = finished.GetAwaiter().GetResult();
-                if (importing.Folders.Count+importing.Plates.Count>0 && !EnsureImportFolder(destination)) return;
-            }
-            if (importing is not {} batch) return;
-            if (folderIndex < batch.Folders.Count)
-            {
-                EnsureImportFolder(destination+batch.Folders[folderIndex++]);
-                return;
-            }
-            if (plateIndex < batch.Plates.Count)
-            {
-                var plate = batch.Plates[plateIndex++];
-                ImportStatus = $"Importing {plateIndex} of {batch.Plates.Count} · {plate.Name}";
-                if (library.ContainsKey(plate.Id))
-                {
-                    skipped++;
-                    if(firstImported==Guid.Empty && library.ContainsKey(plate.Id)) firstImported=plate.Id;
-                    return;
-                }
-                var tags = plate.Tags.Where(WardrobeLibrary.VisibleTag).Append(WardrobeLibrary.Tag)
-                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-                var gear = new JObject();
-                foreach(var (slot,item) in plate.Items)
-                    gear[slot] = new JObject { ["ItemId"]=item.Id, ["Stain"]=item.First, ["Stain2"]=item.Second, ["Apply"]=true, ["ApplyStain"]=true };
-                var plan=new JObject{["Equipment"]=gear,["Customize"]=new JObject(),["Tags"]=new JArray(tags)};
-                if(!AddPlan(plate.Id,plan,plate.Name,destination+plate.Folder)){StopImport(Message);return;}
-                created++;
-                if(firstImported==Guid.Empty) firstImported=plate.Id;
-                return;
-            }
-            importing = null;
-            Refresh();
-            if(library.ContainsKey(firstImported)) Select(firstImported);
-            ImportStatus = $"Imported {created} design(s). {skipped} already imported.";
-            if(batch.Warnings.Count>0) ImportStatus += " Unmatched: "+string.Join(", ",batch.Warnings)+".";
+            var batch=finished.GetAwaiter().GetResult();
+            if(!LocalReady)throw new InvalidDataException("The wardrobe is unavailable.");
+            var candidate=(JObject)Document().DeepClone();
+            var result=ImportBatch.Merge(candidate,batch,destination,fromLibrary);
+            if(result.Changed)Commit(candidate);
+            if(!AppearanceMode&&result.First!=Guid.Empty)Select(result.First);
+            ImportStatus=$"Imported {result.Created} design(s). {batch.Plates.Count-result.Created} already imported.";
+            if(batch.Warnings.Count>0)ImportStatus+=" Unmatched: "+string.Join(", ",batch.Warnings)+".";
         }
-        catch(Exception ex) { StopImport(ex.Message); }
+        catch(Exception ex){ImportStatus="Import failed.";Message=ex.Message;}
     }
 
-    private bool EnsureImportFolder(string path)
+    public void CancelImport()
     {
-        if(path.Length==0 || importFolders.Contains(path)) return true;
-        var parent=WardrobeLibrary.Parent(path);
-        var name=WardrobeLibrary.Label(path);
-        if(!CreateFolder(parent,name))
-        { StopImport(Message); return false; }
-        importFolders.Add(path);
-        return true;
+        var task=loading;loading=null;
+        var stop=importStop;importStop=null;
+        stop?.Cancel();
+        if(task==null){stop?.Dispose();return;}
+        _=task.ContinueWith(t=>{_=t.Exception;stop?.Dispose();},TaskScheduler.Default);
+        ImportStatus="Import cancelled.";
     }
-
-    private void StopImport(string reason)
+    public void DisposeImports()
     {
-        loading=null;
-        importing=null;
-        ImportStatus=$"Import stopped after {created} new design(s).";
-        Message=reason;
+        CancelImport();
+        lock(sheetAccess)importHttp.Dispose();
     }
-
-    public void DisposeImports() => importHttp.Dispose();
 }

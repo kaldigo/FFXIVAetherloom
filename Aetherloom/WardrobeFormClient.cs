@@ -8,18 +8,31 @@ namespace Aetherloom;
 internal sealed class WardrobeFormClient(IDalamudPluginInterface plugin)
 {
     internal string Status {get;private set;}="Aetherform integration is unavailable.";
-    internal string Session
+    internal string Session=>SessionKey(Capabilities(true));
+    internal string CachedSession=>SessionKey(Capabilities());
+    private static string SessionKey(JObject capabilities)
     {
-        get{var capabilities=Capabilities();var session=capabilities.Value<string>("Session")??"";return session.Length==0?"":session+"|"+capabilities.Value<string>("Revision");}
+        string session=capabilities.Value<string>("Session")??"";
+        return session.Length==0?"":session+"|"+capabilities.Value<string>("Revision");
     }
     internal bool HasWardrobeApi
     {
         get {try{return plugin.GetIpcSubscriber<string,int,string,string,string>("Aetherform.ApplyWardrobeContext.V1").HasFunction;}catch(IpcError){return false;}}
     }
-    internal JObject Capabilities()
+    private JObject? cachedCapabilities;
+    private long refreshAt;
+    internal JObject Capabilities(bool refresh=false)
     {
-        try{var ipc=plugin.GetIpcSubscriber<string>("Aetherform.GetAppearanceCapabilities.V1");return ipc.HasFunction?JObject.Parse(ipc.InvokeFunc()):new();}
-        catch(Exception ex)when(ex is IpcError or Newtonsoft.Json.JsonException){return new();}
+        var now=Environment.TickCount64;
+        if(!refresh&&cachedCapabilities!=null&&now<refreshAt)return cachedCapabilities;
+        try
+        {
+            var ipc=plugin.GetIpcSubscriber<string>("Aetherform.GetAppearanceCapabilities.V1");
+            cachedCapabilities=ipc.HasFunction?JObject.Parse(ipc.InvokeFunc()):new();
+        }
+        catch(Exception ex)when(ex is IpcError or Newtonsoft.Json.JsonException){cachedCapabilities=new();}
+        refreshAt=now+1000;
+        return cachedCapabilities;
     }
     internal bool NativeAppearance
     {

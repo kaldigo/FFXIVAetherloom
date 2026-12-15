@@ -30,7 +30,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
     internal Func<int,nint,string>? InspectResources;
     private nint inspectedModel;
     internal Action? ReleaseResources;
-    private long resourcesRetry;
+    private long resourcesRetry,resourcesStarted;
     private string? resourceError;
     private bool resourcesReady;
     private readonly ISigScanner scanner;
@@ -187,11 +187,10 @@ internal sealed unsafe class CharacterPreview : IDisposable
                 if(desired?["Equipment"] is JObject crestGear)
                     foreach(var slot in new[]{"Head","Body","OffHand"})
                         if(crestGear[slot]?.Value<bool>("Apply")==true && crestGear[slot]!.Value<bool>("ApplyCrest"))crests=WardrobeCrests.Set(crests,slot,crestGear[slot]!.Value<bool>("Crest"));
-                if(view==null || loadedCrests!=crests || !SameModel(ref model,ref loadedModel)
-                    || !JToken.DeepEquals(desired?["Aetherform"],loadedDesign?["Aetherform"])
-                    || !JToken.DeepEquals(desired?["GearSettings"],loadedDesign?["GearSettings"])
-                    || !JToken.DeepEquals(desired?["ResourceRevision"],loadedDesign?["ResourceRevision"])
-                    || !JToken.DeepEquals(desired?["LiveRevision"],loadedDesign?["LiveRevision"]))
+                bool bindingChanged=!JToken.DeepEquals(desired?["Aetherform"],loadedDesign?["Aetherform"])
+                    ||!JToken.DeepEquals(desired?["GearSettings"],loadedDesign?["GearSettings"])
+                    ||!JToken.DeepEquals(desired?["LiveRevision"],loadedDesign?["LiveRevision"]);
+                if(view==null || loadedCrests!=crests || !SameModel(ref model,ref loadedModel))
                 {
                     if(view!=null)
                     {
@@ -202,7 +201,13 @@ internal sealed unsafe class CharacterPreview : IDisposable
                     if(!Create(model,actor.Address,crests))return;
                     log.Debug($"Preview model: base race {source->DrawData.CustomizeData.Race}, visible race {current.CustomizeData.Race}, target race {model.CustomizeData.Race}, retained frame {still!=null}, camera inputs {cameraMoves.Count}.");
                 }
-                else if(copying!=null)DiscardStill();
+                else
+                {
+                    if(copying!=null)DiscardStill();
+                    // Aetherform redraws the bound actor when resources change.
+                    // Keep its identity and camera while waiting for the next binding.
+                    if(bindingChanged){resourcesRetry=0;resourcesStarted=now;resourcesReady=false;}
+                }
                 baseline=current;
                 baselineCrests=actualCrests;
                 loadedDesign=desired;
@@ -215,18 +220,31 @@ internal sealed unsafe class CharacterPreview : IDisposable
         {
             int actualActor=view->GetCharacter()->ObjectIndex;
             string error=configure(actualActor,desired);
-            if(error!=resourceError)
+            if(error.Length==0)
             {
-                if(error.Length==0)log.Information("Preview collection configured for actor {Actor}.",actualActor);
-                else log.Warning("Preview collection setup for actor {Actor}: {Error}",actualActor,error);
-                resourceError=error;
+                if(!resourcesReady)lastImageOrStart=now;
+                resourcesReady=true;resourceError=null;resourcesStarted=0;
+                // V1 expires the preview lease after eight seconds. Reassert it
+                // halfway through that interval even for an unchanged design.
+                resourcesRetry=now+4000;
             }
-            resourcesReady=error.Length==0;
-            resourcesRetry=now+1500;
+            else
+            {
+                if(resourcesStarted==0)resourcesStarted=now;
+                resourcesReady=false;
+                if(error!=resourceError&&!FormReply.Pending(error))
+                    log.Warning("Preview setup for actor {Actor}: {Error}",actualActor,error);
+                resourceError=error;
+                resourcesRetry=now+(FormReply.Pending(error)?FormReply.Delay(now-resourcesStarted):1500);
+            }
         }
-        // Bind before the first model load; never silently construct an unmodded
-        // model while temporary override setup is still pending or has failed.
-        if(!resourcesReady && ConfigureResources!=null){status=resourceError??"Preparing preview collection.";return;}
+        if(!resourcesReady && ConfigureResources!=null)
+        {
+            long elapsed=now-resourcesStarted;
+            if(elapsed>=60000){Stop("Preview setup timed out. Check Aetherform and Penumbra, then reselect the design.");return;}
+            status=resourceError!=null&&!FormReply.Pending(resourceError)?resourceError:elapsed>=500?"Loading preview…":"";
+            return;
+        }
         var native = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
         if (native != null) view->Render(native->FrameCounter);
         var stage = "Waiting for the native character renderer.";
@@ -374,7 +392,7 @@ internal sealed unsafe class CharacterPreview : IDisposable
         view->FreeCompanyCrestBitfield=crests;
         inspectedModel=0;
         log.Information("Preview owns client character {Actor}; render target remains {Target}.",actorLease.ActorIndex,Slot);
-        resourcesRetry=0;resourceError=null;resourcesReady=false;
+        resourcesRetry=0;resourceError=null;resourcesReady=false;resourcesStarted=Environment.TickCount64;
         player=actor;lastImageOrStart=Environment.TickCount64;lastProgress=null;firstFrame=true;
         return true;
     }
@@ -493,7 +511,8 @@ internal sealed unsafe class CharacterPreview : IDisposable
     {
         cameraInput.EndDrag();
         if (view == null) return;
-        ReleaseResources?.Invoke();
+        try{ReleaseResources?.Invoke();}
+        catch(Exception ex){log.Warning(ex,"Preview collection release failed");}
         textureId = 0;
         zoomDelta = 0;
         rotate = pan = Vector2.Zero;
@@ -509,7 +528,6 @@ internal sealed unsafe class CharacterPreview : IDisposable
 
     public void Dispose()
     {
-        ReleaseResources?.Invoke();
         framework.Update -= Update;
         addons.UnregisterListener(AddonEvent.PreSetup, "BannerParty", OnPartyPortraits);
         Close();

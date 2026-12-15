@@ -1,4 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup><Reference Include="Newtonsoft.Json" HintPath="$(APPDATA)/XIVLauncher/addon/Hooks/dev/Newtonsoft.Json.dll" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../Aetherloom/WardrobeApplyQueue.cs" />
+    <Compile Include="../../Aetherloom/WardrobeSaves.cs" />
+    <Compile Include="../../Aetherloom/WardrobeImport.cs" />
+    <Compile Include="../../Aetherloom/ImportBatch.cs" />
+    <Compile Include="../../Aetherloom/WardrobeLibrary.cs" />
+    <Compile Include="../../Aetherloom/WardrobeMetadata.cs" />
+  </ItemGroup>
 </Project>

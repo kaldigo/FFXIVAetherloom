@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Newtonsoft.Json.Linq;
 
+WorkflowChecks.Run();
 string path=Path.GetFullPath(args[0]);
 string sdk=Environment.GetEnvironmentVariable("DALAMUD_HOME")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"XIVLauncher/addon/Hooks/dev");
 AssemblyLoadContext.Default.Resolving+=(_,name)=>new[]{Path.GetDirectoryName(path)!,sdk}.Select(p=>Path.Combine(p,name.Name+".dll")).Where(File.Exists).Select(AssemblyLoadContext.Default.LoadFromAssemblyPath).FirstOrDefault();
@@ -46,6 +47,7 @@ try
     var prior=Api.Target;Api.Aetherform=true;
     Check((string)Call("ConfigurePreviewForm",200,new JObject())! == "" && Api.FormApplies==1 && Api.Parent==-1
         && Api.Deleted.Contains(prior),"Aetherform transition leaked the fallback collection or parented the actor.");
+    Check(Api.Capabilities==1,"Repeated capabilities IPC within one preview configuration.");
     Call("ReleasePreviewResources");
     Api.Penumbra=false;Api.Aetherform=false;
     Check((string)Call("ConfigurePreviewForm",200,new JObject())! == "","Vanilla preview incorrectly required Penumbra.");
@@ -60,6 +62,7 @@ public class Api:DispatchProxy
     public static readonly Guid Source=Guid.NewGuid();
     public static Guid Target;
     public static int Parent=0,Created,Mods,Revision,FormApplies,LiveWrites;
+    public static int Capabilities;
     public static bool Aetherform,Penumbra=true,SettingsRead,DisabledCopied,OptionsCopied;
     public static HashSet<Guid> Deleted=[];
     protected override object? Invoke(MethodInfo? method,object?[]? args)
@@ -72,7 +75,7 @@ public class Gate:DispatchProxy
     {
         if(method!.Name is "get_HasFunction" or "get_HasAction")return Label.StartsWith("Aetherform.")?Api.Aetherform:Api.Penumbra;
         if(Label.StartsWith("Glamourer.")){Api.LiveWrites++;throw new Exception("Preview touched live Glamourer state.");}
-        if(Label=="Aetherform.GetAppearanceCapabilities.V1")return "{\"Overlays\":true,\"GlobalScopes\":true}";
+        if(Label=="Aetherform.GetAppearanceCapabilities.V1"){Api.Capabilities++;return "{\"Overlays\":true,\"GlobalScopes\":true}";}
         if(Label=="Aetherform.ReleaseWardrobeContext.V1")return null;
         if(Label=="Aetherform.ApplyWardrobeContext.V1"){Api.FormApplies++;return "";}
         if(Label=="Penumbra.SetCutsceneParentIndex.V5")

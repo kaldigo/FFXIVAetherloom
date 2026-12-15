@@ -38,8 +38,8 @@ internal sealed partial class WardrobeWindow
         if(globalAppearanceDraft==null||globalAppearanceSnapshot==null||form==null)return;
         GlobalAppearanceStatus=form.ApplyGlobals(globalAppearanceSnapshot.Value<string>("Revision")??"",globalAppearanceDraft);
         if(GlobalAppearanceStatus.Length>0)return;
-        DiscardGlobalAppearance();formKey="";projection=null;
-        if(appliedFormPlan!=null&&!ApplyFormPlan(appliedFormPlan,out var error))GlobalAppearanceStatus=error;
+        DiscardGlobalAppearance();nextFormRefresh=0;projection=null;
+        nextFormReconnect=0;appliedFormSession="";InvalidateLivePreview();
     }
     public void DiscardGlobalAppearance(){globalAppearanceSnapshot=globalAppearanceDraft=null;GlobalAppearanceStatus="";}
     internal void OpenSettings(){layout.ShowSettings();IsOpen=true;BringToFront();}

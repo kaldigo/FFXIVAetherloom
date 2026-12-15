@@ -7,8 +7,7 @@ namespace Aetherloom;
 internal sealed partial class WardrobeWindow
 {
     private WardrobeFormClient? form;
-    private JObject formOptions=new();
-    private string formKey="";
+    private WardrobeSetting[] settingsSnapshot=[];
     private ulong formCharacter;
     private long nextFormRefresh;
     private JObject? gearPreview;
@@ -80,29 +79,34 @@ internal sealed partial class WardrobeWindow
         foreach(var (key,index,mask) in WardrobeBase.Appearance)result[key]=new JObject{["Value"]=c.Data[index]&mask,["Apply"]=true};
         return result;
     }
-    public string AetherformStatus=>form?.Status??"Aetherform integration is unavailable.";
+    public string AetherformStatus {get;private set;}="Aetherform integration is unavailable.";
     private JObject FormState=>design["Aetherform"] as JObject??new();
     private void RefreshForm()
     {
         form??=new(plugin);
-        if(formCharacter!=ownership.Character){CloseForm();formCharacter=ownership.Character;nextFormRefresh=0;}
-        var key=EffectiveForm(design).ToString();
-        if(key==formKey && Environment.TickCount64<nextFormRefresh && formOptions.Count>0)return;
+        CheckCharacter();
+        if(Environment.TickCount64<nextFormRefresh)return;
         nextFormRefresh=Environment.TickCount64+1200;
-        formKey=key;
-        var query=EffectiveForm(design);
+        var effective=EffectiveForm(design);
+        var query=(JObject)effective.DeepClone();
         query["$race"]=CurrentAppearanceRace().ToString();
         var visible=CaptureAppearance();
         foreach(var field in new[]{"Gender","Clan"})
             query["$"+field.ToLowerInvariant()]??=((AppearanceMode?Look[field]?.Value<int>("Value"):null)??visible[field]?.Value<int>("Value")??-1).ToString();
         var next=form.Options(query);
-        if(form.OverlayLists)overlayCatalogue=form.OverlayCatalogue(EffectiveForm(design));else overlayCatalogue=new();
-        if(next.Value<string>("Revision")!=formOptions.Value<string>("Revision"))projection=null;
-        formOptions=next;
+        AetherformStatus=FormReply.VisibleStatus(form.Status);
+        overlayCatalogue=form.OverlayLists?form.OverlayCatalogue(effective):new();
+        overlayDefinitions=overlayCatalogue["Definitions"]?.ToObject<WardrobeOverlayDefinition[]>()??[];
+        overlayRows=WardrobeOverlays.Rows(effective,overlayCatalogue["Rows"]?.ToObject<WardrobeOverlayRow[]>()??[],overlayDefinitions);
+        settingsSnapshot=next["Settings"]?.ToObject<WardrobeSetting[]>()??[];
     }
     public IEnumerable<WardrobeSetting> AppearanceSettings(bool shape)
     {
-        RefreshForm();return formOptions["Settings"]?.ToObject<WardrobeSetting[]>()?.Where(s=>WardrobeAppearance.VisibleSetting(s.Key) && (shape?s.Group=="Body shape":s.Group!="Body shape") && (s.Race==0 || !AppearanceMode&&LinkedBase==null || CurrentAppearanceRace()==s.Race)).Select(s=>s with{Applied=AppearanceMode||FormState.ContainsKey(s.Key)})??[];
+        RefreshForm();
+        int race=CurrentAppearanceRace();
+        var state=FormState;
+        return settingsSnapshot.Where(s=>WardrobeAppearance.VisibleSetting(s.Key) && (shape?s.Group=="Body shape":s.Group!="Body shape") &&
+            (s.Race==0 || !AppearanceMode&&LinkedBase==null || race==s.Race)).Select(s=>s with{Applied=AppearanceMode||state.ContainsKey(s.Key)});
     }
     private unsafe int VisibleRace()=>objects.LocalPlayer is {} player?CharacterPreview.VisibleCustomize((Character*)player.Address).Race:0;
     public int AppearanceRace=>CurrentAppearanceRace();
@@ -114,7 +118,7 @@ internal sealed partial class WardrobeWindow
     public IEnumerable<WardrobeSetting> GearSettings(uint item)
     {
         if(WardrobeWeapons.IsEmptyItem(item)){GearConfigurationStatus="Choose an item to see its refit settings.";return [];}
-        form??=new(plugin);var options=form.Options(EffectiveForm(design),item);GearConfigurationStatus=options.Value<string>("Status")??form.Status;
+        form??=new(plugin);var options=form.Options(EffectiveForm(design),item);GearConfigurationStatus=FormReply.VisibleStatus(options.Value<string>("Status")??form.Status);
         return options["Settings"]?.ToObject<WardrobeSetting[]>()??[];
     }
     public string GearConfigurationStatus {get;private set;}="Choose an item to see its refit settings.";
@@ -129,18 +133,18 @@ internal sealed partial class WardrobeWindow
             var setting=AppearanceSettings(false).Concat(AppearanceSettings(true)).FirstOrDefault(s=>s.Key==key);
             if(setting!=null)SetFormSetting(key,setting.Value);
         }
-        else if(design["Aetherform"] is JObject settings){settings.Remove(key);formOptions=new();formKey="";Save();}
+        else if(design["Aetherform"] is JObject settings){settings.Remove(key);nextFormRefresh=0;Save();}
     }
-    public void ClearFormSettings(){design.Remove("Aetherform");formOptions=new();formKey="";Save();}
+    public void ClearFormSettings(){design.Remove("Aetherform");nextFormRefresh=0;Save();}
     public void SetFormSetting(string key,string value)
     {
         if(key.StartsWith(WardrobeOverlays.Prefix,StringComparison.Ordinal)&&OverlayListSupported&&!FormState.ContainsKey(WardrobeOverlays.Order))
         {
             var rows=OverlayRows.ToArray();WardrobeOverlays.Snapshot((JObject)(design["Aetherform"]??=new JObject()),rows);
         }
-        ((JObject)(design["Aetherform"]??=new JObject()))[key]=value;formKey="";formOptions=new();Save();
+        ((JObject)(design["Aetherform"]??=new JObject()))[key]=value;nextFormRefresh=0;Save();
     }
-    private JObject? appliedFormPlan;
+    private JObject? appliedFormPlan,appliedFormState;
     private string appliedFormSession="";
     private long nextFormReconnect;
     private bool ReconnectLiveForm(out string error)
@@ -150,17 +154,29 @@ internal sealed partial class WardrobeWindow
         nextFormReconnect=Environment.TickCount64+2000;
         form??=new(plugin);
         var session=form.Session;
-        return session.Length==0||session==appliedFormSession||ApplyFormPlan(appliedFormPlan,out error);
+        if(session.Length==0||session==appliedFormSession)return true;
+        if(ApplyFormPlan(appliedFormPlan,out error)){InvalidateLivePreview();return true;}
+        if(FormReply.Pending(error))nextFormReconnect=Environment.TickCount64+250;
+        return false;
     }
     private bool ApplyFormPlan(JObject plan,out string error)
     {
         form??=new(plugin);
-        bool success=form.Apply("Aetherloom.Live",0,EffectiveForm(plan),plan["GearSettings"] as JObject??new(),out error);
-        if(success){appliedFormPlan=(JObject)plan.DeepClone();appliedFormSession=form.Session;}
+        var state=EffectiveForm(plan);
+        bool success=form.Apply("Aetherloom.Live",0,state,plan["GearSettings"] as JObject??new(),out error);
+        if(success)RememberForm(plan,state);
         return success;
     }
-    private void ReleaseLiveForm(){appliedFormPlan=null;form?.Release("Aetherloom.Live");}
-    internal void CloseForm(){ReleaseLiveForm();ReleasePreviewResources();}
+    private void RememberForm(JObject plan,JObject state)
+    {
+        appliedFormPlan=(JObject)plan.DeepClone();appliedFormState=state;appliedFormSession=form!.CachedSession;
+    }
+    private void ReleaseLiveForm()
+    {
+        appliedFormPlan=appliedFormState=null;appliedFormSession="";
+        form?.Release("Aetherloom.Live");
+    }
+    internal void CloseForm(){applications.Cancel();ReleaseLiveForm();}
     internal void DisposePreviewCollections()=>previewCollections?.Dispose();
     private int previewBindingActor=-1;
     private nint previewBindingAddress;
@@ -179,7 +195,7 @@ internal sealed partial class WardrobeWindow
             if(!parentEndpoint.HasFunction)return direct?"":"Penumbra is required for preview-only Aetherform settings.";
             if(previewParent!=direct || previewBindingActor!=actor || previewBindingAddress!=obj.Address)
             {
-                form?.Release("Aetherloom.Preview");
+                form.Release("Aetherloom.Preview");
                 previewCollections?.Release();
             }
             // A parent of 0 also aliases this actor to the player in Glamourer.
@@ -191,7 +207,6 @@ internal sealed partial class WardrobeWindow
             {
                 return previewCollections?.Ensure(actor)??"The isolated preview collection is unavailable.";
             }
-            form??=new(plugin);
             form.Apply("Aetherloom.Preview",actor,state,gear,out var error);return error;
         }
         catch(Dalamud.Plugin.Ipc.Exceptions.IpcError ex){return "Penumbra preview binding unavailable: "+ex.Message;}

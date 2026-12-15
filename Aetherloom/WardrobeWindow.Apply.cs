@@ -11,21 +11,112 @@ internal sealed partial class WardrobeWindow
         set { design["BypassOwnership"]=value; Save(); }
     }
 
+    private readonly WardrobeApplyQueue applications=new();
+    private ApplyRequest? timedOut;
+    private long recoveryDeadline,retryRecovery;
+    private JObject? recoveryState,recoveryGear;
+    public bool Applying=>applications.ShowProgress(Environment.TickCount64);
+    internal bool HasLiveForm=>appliedFormPlan!=null;
+    internal void CheckCharacter()
+    {
+        if(formCharacter==ownership.Character)return;
+        applications.Cancel();timedOut=null;recoveryState=recoveryGear=null;
+        ReleaseLiveForm();
+        followedEquipment=pendingEquipment=null;
+        formCharacter=ownership.Character;
+        nextFormRefresh=nextFormReconnect=0;
+        projection=null;DiscardGlobalAppearance();
+    }
+    internal void CancelAssignment()
+    {
+        if(applications.Current is {Manual:false})applications.Cancel();
+        timedOut=null;
+    }
     public void ApplyToCharacter()
     {
-        if(AppearanceMode)
+        CheckCharacter();
+        if(!AppearanceMode){ApplyById(Selected);return;}
+        var id=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"])??Guid.Empty;
+        if(Plans[id.ToString()] is JObject outfit&&WardrobeAppearance.Id(outfit["BaseDesign"]) is {} linked&&linked!=Selected)
         {
-            var active=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"]) is {} activeId?Plans[activeId.ToString()] as JObject:null;
-            bool assignedAppearance=WardrobeAppearance.AssignedAppearance(active,AppearanceCharacter,AssignmentMode,
-                locations.Current(client.TerritoryType,client.MapId),objects.LocalPlayer is {} actor?locations.JobChain(actor.ClassJob.RowId):[],IsAppearance);
-            AppearanceCharacter["SelectedAppearance"]=Selected.ToString();if(assignedAppearance)AssignmentMode=false;ModeRevision++;projection=null;Write();
-            var outfit=WardrobeAppearance.Id(CharacterSettings["ActiveDesign"])??Guid.Empty;
-            if(!ApplyDesignToCharacter(outfit,out var error,true))Message=error;
+            applications.Cancel();
+            Message="This outfit has a linked base appearance. Change or unlink it before applying another appearance.";
+            return;
         }
-        else _=ApplyById(Selected);
+        StartManual(id,Selected);
+    }
+    private bool StartManual(Guid designId,Guid appearance)
+    {
+        CheckCharacter();
+        if(!HasCharacter||objects.LocalPlayer is not {} player){Message="Your character is unavailable.";return false;}
+        Message="";
+        var request=new ApplyRequest(ownership.Character,player.ClassJob.RowId,designId,appearance,true,ModeRevision);
+        timedOut=null;
+        if(recoveryState!=null){Message="The previous appearance is being restored. Try again shortly.";return false;}
+        return RunManual(request);
+    }
+    private bool RunManual(ApplyRequest request)
+    {
+        var outcome=RunRequest(request,out var error);
+        if(outcome==ApplyOutcome.Applied)
+        {
+            if(request.Appearance==Guid.Empty)AssignmentMode=false;
+            return true;
+        }
+        if(error.Length!=0)Message=error;
+        return false;
+    }
+    internal bool AdvanceManual(long now)
+    {
+        if(recoveryState!=null)
+        {
+            if(now>=retryRecovery)RestoreForm(now);
+            return true;
+        }
+        if(applications.Current is not { Manual:true } request)return false;
+        if(!request.Matches(ownership.Character,objects.LocalPlayer?.ClassJob.RowId,ModeRevision))
+        {applications.Cancel();return false;}
+        RunManual(request);return true;
+    }
+    internal ApplyOutcome ApplyAssignment(WardrobeAssignment target,out string error)=>
+        RunRequest(new(target.Character,target.Job,target.Design,target.Appearance,false,ModeRevision),out error);
+
+    private ApplyOutcome RunRequest(ApplyRequest request,out string error)
+    {
+        if(timedOut==request){error="";return ApplyOutcome.TimedOut;}
+        timedOut=null;
+        string detail="";
+        var result=applications.Run(request,Environment.TickCount64,()=>
+        {
+            if(ApplyDesignToCharacter(request.Design,out detail,request.Manual,false,
+                request.Manual?request.Appearance:Guid.Empty))return "";
+            return detail.Length==0?"Could not apply the wardrobe design.":detail;
+        },out error);
+        if(result==ApplyOutcome.Applied)error=detail;
+        if(result==ApplyOutcome.TimedOut)timedOut=request;
+        return result;
     }
 
-    internal bool ApplyDesignToCharacter(Guid id,out string result,bool manual=false,bool equipmentOnly=false)
+    private void RestoreForm(long now)
+    {
+        if(recoveryState==null)return;
+        form??=new(plugin);
+        if(form.Apply("Aetherloom.Live",0,recoveryState,recoveryGear!,out var error))
+        {recoveryState=recoveryGear=null;return;}
+        if(now<recoveryDeadline&&FormReply.Pending(error)){retryRecovery=now+250;return;}
+        recoveryState=recoveryGear=null;
+        ReleaseLiveForm();
+        Message="Could not restore the previous Aetherform appearance. Reapply the previous design.";
+    }
+    private void RollbackForm()
+    {
+        if(appliedFormState==null){ReleaseLiveForm();return;}
+        recoveryState=appliedFormState;recoveryGear=appliedFormPlan?["GearSettings"] as JObject??new();
+        long now=Environment.TickCount64;recoveryDeadline=now+60000;
+        RestoreForm(now);
+    }
+
+    internal bool ApplyDesignToCharacter(Guid id,out string result,bool manual=false,bool equipmentOnly=false,Guid selectedAppearance=default)
     {
         result="Your character is unavailable.";
         if(objects.LocalPlayer is not {} player || !HasCharacter)return false;
@@ -37,7 +128,18 @@ internal sealed partial class WardrobeWindow
                 result="Could not read the wardrobe design.";
                 return false;
             }
-            var equipped=ReadEquipped();
+            bool chooseAppearance=selectedAppearance!=Guid.Empty;
+            bool disableAutomation=false;
+            if(chooseAppearance)
+            {
+                if(!library.ContainsKey(selectedAppearance)||!IsAppearance(selectedAppearance))
+                {result="The requested appearance is unavailable.";return false;}
+                disableAutomation=WardrobeAppearance.AssignedAppearance(plan,AppearanceCharacter,AssignmentMode,
+                    locations.Current(client.TerritoryType,client.MapId),locations.JobChain(player.ClassJob.RowId),IsAppearance);
+                plan=(JObject)plan.DeepClone();
+                plan["BaseDesign"]=selectedAppearance.ToString();
+            }
+            var equipped=ReadEquipped(out var snapshot);
             if(equipped==null){result="Waiting for equipped gear.";return false;}
             var emptySlots=WardrobeApplication.EquippedSlots.Where((slot,i)=>slot!="" && !equipped[i].Value<bool>("Worn")).ToHashSet(StringComparer.Ordinal);
             var (read,state)=plugin.GetIpcSubscriber<int,uint,(int,JObject?)>("Glamourer.GetState").InvokeFunc(player.ObjectIndex,0);
@@ -78,15 +180,28 @@ internal sealed partial class WardrobeWindow
             applyLook|=restoreLook;
             // Include Customization: Glamourer's RemoveCustomize also clears equipment display flags.
             // BuildPlan clears Apply on every appearance field the design does not explicitly change.
-            var previousForm=appliedFormPlan;
-            if(!equipmentOnly && !ApplyFormPlan(plan,out result))return false;
-            var response=plugin.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
-                .InvokeFunc(payload,player.ObjectIndex,0,7UL);
+            JObject? requested=null;
+            if(!equipmentOnly)
+            {
+                requested=EffectiveForm(plan);
+                form??=new(plugin);
+                if(!form.Apply("Aetherloom.Live",0,requested,plan["GearSettings"] as JObject??new(),out result))return false;
+            }
+            int response=GlamourerCommit.Run(
+                ()=>plugin.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
+                    .InvokeFunc(payload,player.ObjectIndex,0,7UL),
+                equipmentOnly?null:RollbackForm);
             if(response!=0)
             {
-                if(!equipmentOnly && previousForm!=null)ApplyFormPlan(previousForm,out _);
                 result=$"Glamourer could not apply the design (code {response}).";
                 return false;
+            }
+            if(requested!=null)RememberForm(plan,requested);
+            if(chooseAppearance)
+            {
+                AppearanceCharacter["SelectedAppearance"]=selectedAppearance.ToString();
+                if(disableAutomation)saved["AssignmentMode"]=false;
+                ModeRevision++;projection=null;nextFormRefresh=0;
             }
             if(applyLook)
             {
@@ -106,8 +221,8 @@ internal sealed partial class WardrobeWindow
                 if(CharacterSettings.Value<string>("ActiveDesign")!=active)
                 {if(active==null)CharacterSettings.Remove("ActiveDesign");else CharacterSettings["ActiveDesign"]=active;changed=true;}
             }
-            if(changed)Write();
-            equipmentCharacter=ownership.Character;followedEquipment=EquipmentSignature(equipped);pendingEquipment=null;
+            if(changed||chooseAppearance)Write();
+            followedEquipment=snapshot;pendingEquipment=null;
             InvalidateLivePreview();
             result=skipped.Count==0?"Design applied.":"Skipped for ownership: "+string.Join(", ",skipped.Select(key=>Labels.GetValueOrDefault(key,key)))+".";
             return true;

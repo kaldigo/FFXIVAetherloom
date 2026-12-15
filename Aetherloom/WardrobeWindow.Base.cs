@@ -49,16 +49,13 @@ internal sealed partial class WardrobeWindow
     }
     internal bool ApplyById(Guid id)
     {
-        Message="";
-        Refresh();
+        if(!LocalReady)Refresh();
         if(!LocalReady || !library.ContainsKey(id)){Message="The wardrobe design is unavailable.";return false;}
-        bool applied=ApplyDesignToCharacter(id,out var result,true);
-        if(applied)AssignmentMode=false;
-        Message=applied?"":result;
-        return applied;
+        return StartManual(id,Guid.Empty);
     }
     public bool RevertAll()
     {
+        applications.Cancel();timedOut=null;recoveryState=recoveryGear=null;
         if(!HasCharacter || objects.LocalPlayer is not {} player){Message="Your character is unavailable.";return false;}
         try
         {

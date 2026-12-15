@@ -97,7 +97,7 @@ internal sealed partial class WardrobeWindow
             assignment=new(ownership.Character,job,territory,Guid.Empty);
             return true;
         }
-        if(Environment.TickCount64>=nextRefresh)Refresh();
+        if(!LocalReady&&Environment.TickCount64>=nextRefresh)Refresh();
         if(!LocalReady)return false;
         var places=locations.Current(territory,map);
         assignment=WardrobeAssignment.Resolve(CharacterSettings,ownership.Character,job,territory,id=>library.ContainsKey(id)&&!IsAppearance(id),places,locations.JobChain(job))

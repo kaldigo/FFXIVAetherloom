@@ -31,7 +31,7 @@ internal sealed class WardrobeImport
         (token is JsonObject wrapper ? wrapper["$values"] : token) as JsonArray
         ?? throw new FormatException("Expected a list in the Glamaholic library.");
 
-    public static WardrobeImport Glamaholic(string json)
+    public static WardrobeImport Glamaholic(string json,CancellationToken token=default)
     {
         var result = new WardrobeImport();
         Visit(Array(JsonNode.Parse(json)?["Plates"]), "", "");
@@ -42,6 +42,7 @@ internal sealed class WardrobeImport
             var occurrences = new Dictionary<string,int>();
             foreach (var node in nodes)
             {
+                token.ThrowIfCancellationRequested();
                 if (node is not JsonObject entry) throw new FormatException("Invalid Glamaholic library entry.");
                 if ((string?)entry["NodeType"] == "Folder")
                 {

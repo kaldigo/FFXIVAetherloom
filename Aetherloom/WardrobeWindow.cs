@@ -104,12 +104,11 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     public override void PreDraw()=>WindowShell.PushHostStyle();
     public override void PostDraw()=>WindowShell.PopHostStyle();
     public override void OnOpen(){ projection=null;Refresh(); preview.Start(); }
-    public override void OnClose(){preview.Close();ReleasePreviewResources();EndGearPreview();}
+    public override void OnClose(){preview.Close();EndGearPreview();FlushEdits();}
     public override void Draw()
     {
         if(Environment.TickCount64>=nextRefresh)Refresh();
         BeginWearableFrame();
-        AdvanceImport();
         editorAppearance=null;
         preview.WindowOrigin=ImGui.GetWindowPos();preview.WindowSize=ImGui.GetWindowSize();
         layout.Draw(()=>IsOpen=false);
@@ -130,7 +129,6 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
 
     private void Refresh()
     {
-        RefreshForm();
         nextRefresh=Environment.TickCount64+1200;
         try
         {
@@ -168,6 +166,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
 
     private void IndexLocal()
     {
+        nextFormRefresh=0;projection=null;
         Plans=(JObject)saved["Plans"]!;
         assignments=(JObject?)saved["Assignments"]??new();
         outfitFolders=saved["Folders"]?.ToObject<string[]>()??[];
@@ -192,7 +191,9 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
 
     public void Select(Guid id)
     {
-        Selected=id;projection=null;
+        if(Selected!=id&&applications.Current is {Manual:true} pending&&
+            (pending.Appearance==Guid.Empty?pending.Design:pending.Appearance)==Selected)applications.Cancel();
+        Selected=id;projection=null;nextFormRefresh=0;
         design=Plans[id.ToString()] is JObject local?EditablePlan(local):new();
         previewHand=null;
     }
@@ -200,7 +201,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     {
         if(!LocalReady || !library.ContainsKey(Selected))return;
         weaponJobTerms.Remove(Selected);wearableGear.Remove(Selected);
-        projection=null;Plans[Selected.ToString()]=design.DeepClone();
+        projection=null;nextFormRefresh=0;Plans[Selected.ToString()]=design.DeepClone();
         Write();
     }
     private JObject Document()
@@ -227,14 +228,33 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         Aether.IO.AtomicFile.WriteAllText(file,document.ToString());
     }
+    private readonly WardrobeSaves saves=new();
+    private void PublishSnapshot(JObject snapshot)=>Aether.IO.AtomicFile.WriteAllText(file,snapshot.ToString());
+    private JObject Snapshot()
+    {
+        var document=Document();
+        PrepareLocationAssignments(document);PrepareFolderTrees(document);
+        return document;
+    }
+    internal void AdvanceWork(long now)
+    {
+        try{saves.Tick(now,Snapshot,PublishSnapshot);}
+        catch(Exception ex){Message="Could not save wardrobe changes. Retrying. "+ex.Message;}
+        AdvanceImport();
+    }
+    internal void FlushEdits()
+    {
+        try{saves.Flush(Snapshot,PublishSnapshot);}
+        catch(Exception ex){Message="Could not save wardrobe changes. "+ex.Message;}
+    }
     private void Write()
     {
         ruleNotes.Clear();InvalidateDesignItemIds();
-        try{Persist(Document());Message="";}
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Message="Could not save the wardrobe edit to disk: "+ex.Message;}
+        saves.Changed(Environment.TickCount64);Message="";
     }
     private void Commit(JObject candidate)
     {
+        saves.Flush(Snapshot,PublishSnapshot);
         Persist(candidate);
         saved=candidate;IndexLocal();Message="";
     }
@@ -675,7 +695,6 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
                 {
                     projection["Customize"]=WardrobeBase.Compose(baseLook,Look);
                     projection["Aetherform"]=EffectiveForm(design);
-                    projection["ResourceRevision"]=formOptions.Value<string>("Revision");
                     if(HasCharacter && CharacterSettings["AppliedFields"] is JObject ledger)projection["PreviousBase"]=ledger.DeepClone();
                     if(AppearanceMode)
                     {

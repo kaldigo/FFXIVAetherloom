@@ -7,53 +7,51 @@ namespace Aetherloom;
 internal sealed partial class WardrobeWindow
 {
     internal bool HasAppliedFields=>CharacterSettings["AppliedFields"] is JObject {Count:>0};
-    private static unsafe JObject? Equipped(int index)
+    private readonly record struct EquippedItem(uint ItemId,byte Stain,byte Stain2,bool Crest);
+    private EquippedItem[]? followedEquipment,pendingEquipment;
+    private static unsafe bool ReadEquipment(Character* player,Span<EquippedItem> snapshot)
     {
-        var manager=InventoryManager.Instance();if(manager==null)return null;
+        var manager=InventoryManager.Instance();if(manager==null||player==null)return false;
         var bag=manager->GetInventoryContainer(InventoryType.EquippedItems);
-        if(bag==null || !bag->IsLoaded || bag->Size<=index)return null;
-        var item=bag->GetInventorySlot(index);if(item==null)return null;
-        return new JObject{["Worn"]=item->ItemId!=0,["ItemId"]=item->ItemId==0?0:item->GlamourId!=0?item->GlamourId:item->ItemId,["Stain"]=item->Stains[0],["Stain2"]=item->Stains[1]};
+        if(bag==null||!bag->IsLoaded)return false;
+        byte flags=player->DrawData.FreeCompanyCrestBitfield;
+        for(int i=0;i<snapshot.Length;i++)
+        {
+            var slot=WardrobeApplication.EquippedSlots[i];
+            if(slot==""){snapshot[i]=default;continue;}
+            if(bag->Size<=i)return false;
+            var item=bag->GetInventorySlot(i);if(item==null)return false;
+            uint id=item->ItemId==0?0:item->GlamourId!=0?item->GlamourId:item->ItemId;
+            snapshot[i]=new(id,item->Stains[0],item->Stains[1],(flags&WardrobeCrests.Bit(slot))!=0);
+        }
+        return true;
     }
-
-    private string? followedEquipment, pendingEquipment;
-    private ulong equipmentCharacter;
-    private unsafe JObject[]? ReadEquipped()
+    private unsafe JObject[]? ReadEquipped(out EquippedItem[] snapshot)
     {
-        var slots=new JObject[WardrobeApplication.EquippedSlots.Length];
+        snapshot=new EquippedItem[WardrobeApplication.EquippedSlots.Length];
+        if(objects.LocalPlayer is not {} player||!ReadEquipment((Character*)player.Address,snapshot))return null;
+        var slots=new JObject[snapshot.Length];
         for(int i=0;i<slots.Length;i++)
         {
-            if(WardrobeApplication.EquippedSlots[i]==""){slots[i]=new();continue;}
-            if(Equipped(i) is not {} item)return null;
-            slots[i]=item;
+            var item=snapshot[i];
+            slots[i]=new JObject{["Worn"]=item.ItemId!=0,["ItemId"]=item.ItemId,["Stain"]=item.Stain,["Stain2"]=item.Stain2};
+            if(WardrobeCrests.Bit(WardrobeApplication.EquippedSlots[i])!=0)slots[i]["Crest"]=item.Crest;
         }
-        if(objects.LocalPlayer is {} player)
-        {
-            byte flags=((Character*)player.Address)->DrawData.FreeCompanyCrestBitfield;
-            for(int i=0;i<slots.Length;i++)
-                if(WardrobeCrests.Bit(WardrobeApplication.EquippedSlots[i]) is >0 and var bit)slots[i]["Crest"]=(flags&bit)!=0;
-        }
-        var main=slots[0].Value<uint>("ItemId");
-        if(data.GetExcelSheet<Lumina.Excel.Sheets.Item>().TryGetRow(main,out var weapon))
+        if(data.GetExcelSheet<Lumina.Excel.Sheets.Item>().TryGetRow(snapshot[0].ItemId,out var weapon))
             slots[1]=WardrobeWeapons.EffectiveOffHand(slots[0],slots[1],weapon.ItemUICategory.RowId,weapon.ModelSub!=0);
         return slots;
     }
-    private static string EquipmentSignature(JObject[] items)
-        =>string.Join(";",items.Select(item=>$"{item.Value<bool>("Worn")}:{item.Value<uint>("ItemId")}:{item.Value<byte>("Stain")}:{item.Value<byte>("Stain2")}:{item.Value<bool>("Crest")}"));
-    internal bool FollowEquippedSlots(out string result)
+    internal unsafe bool FollowEquippedSlots(out string result)
     {
         result="";
         if(!HasCharacter)return true;
-        if(equipmentCharacter!=ownership.Character)
-        {equipmentCharacter=ownership.Character;followedEquipment=pendingEquipment=null;}
         if(!ReconnectLiveForm(out result))return false;
-        var items=ReadEquipped();
-        if(items==null)return true; // A partially loaded inventory is not an empty outfit.
-        var mask=EquipmentSignature(items);
-        if(followedEquipment==mask){pendingEquipment=null;return true;}
-        if(pendingEquipment!=mask){pendingEquipment=mask;return true;}
+        Span<EquippedItem> mask=stackalloc EquippedItem[WardrobeApplication.EquippedSlots.Length];
+        if(objects.LocalPlayer is not {} player||!ReadEquipment((Character*)player.Address,mask))return true;
+        if(mask.SequenceEqual(followedEquipment)){pendingEquipment=null;return true;}
+        if(!mask.SequenceEqual(pendingEquipment)){pendingEquipment=mask.ToArray();return true;}
         var id=Guid.TryParse(CharacterSettings.Value<string>("ActiveDesign"),out var active) && library.ContainsKey(active)?active:Guid.Empty;
-        if(id==Guid.Empty && !HasAppliedFields){followedEquipment=mask;pendingEquipment=null;return true;}
+        if(id==Guid.Empty && !HasAppliedFields){followedEquipment=pendingEquipment;pendingEquipment=null;return true;}
         return ApplyDesignToCharacter(id,out result,true,true);
     }
 }
