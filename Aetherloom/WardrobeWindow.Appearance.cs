@@ -44,7 +44,11 @@ internal sealed partial class WardrobeWindow
     private JObject EffectiveForm(JObject plan)
     {
         var preset=WardrobeAppearance.IsPreset(plan)?plan:EffectiveAppearance(plan) is {} id?Plans[id.ToString()] as JObject:null;
-        var result=WardrobeAppearance.MergeSettings(preset?["Aetherform"] as JObject,plan["Aetherform"] as JObject);
+        return ResolveForm(plan,preset);
+    }
+    private JObject ResolveForm(JObject plan,JObject? preset)
+    {
+        var result=AppearanceDiscovery.Settings(preset,plan);
         WardrobeFormState.RemoveLegacy(result);
         if(result.Count>0)result["$race"]=((preset?["Customize"]?["Race"]?.Value<int>("Value"))??(plan["Customize"]?["Race"]?.Value<int>("Value"))??VisibleRace()).ToString();
         if(result.Properties().Any(k=>k.Name.StartsWith("shape:",StringComparison.Ordinal)) || preset?["Customize"]?["Gender"]!=null || plan["Customize"]?["Gender"]!=null)
@@ -105,7 +109,7 @@ internal sealed partial class WardrobeWindow
         RefreshForm();
         int race=CurrentAppearanceRace();
         var state=FormState;
-        return settingsSnapshot.Where(s=>WardrobeAppearance.VisibleSetting(s.Key) && (shape?s.Group=="Body shape":s.Group!="Body shape") &&
+        return settingsSnapshot.Where(s=>WardrobeAppearance.VisibleSetting(s.Key) && (AppearanceMode||s.Key!=AppearanceDiscovery.Morph) && (shape?s.Group=="Body shape":s.Group!="Body shape") &&
             (s.Race==0 || !AppearanceMode&&LinkedBase==null || race==s.Race)).Select(s=>s with{Applied=AppearanceMode||state.ContainsKey(s.Key)});
     }
     private unsafe int VisibleRace()=>objects.LocalPlayer is {} player?CharacterPreview.VisibleCustomize((Character*)player.Address).Race:0;
@@ -128,6 +132,7 @@ internal sealed partial class WardrobeWindow
     public IReadOnlyDictionary<string,string> SavedGearSettings(uint item)=>design["GearSettings"]?[item.ToString()]?.ToObject<Dictionary<string,string>>()??new();
     public void SetFormOverride(string key,bool applied)
     {
+        if(!AppearanceMode&&key==AppearanceDiscovery.Morph)return;
         if(applied)
         {
             var setting=AppearanceSettings(false).Concat(AppearanceSettings(true)).FirstOrDefault(s=>s.Key==key);
@@ -138,6 +143,7 @@ internal sealed partial class WardrobeWindow
     public void ClearFormSettings(){design.Remove("Aetherform");nextFormRefresh=0;Save();}
     public void SetFormSetting(string key,string value)
     {
+        if(!AppearanceMode&&key==AppearanceDiscovery.Morph)return;
         if(key.StartsWith(WardrobeOverlays.Prefix,StringComparison.Ordinal)&&OverlayListSupported&&!FormState.ContainsKey(WardrobeOverlays.Order))
         {
             var rows=OverlayRows.ToArray();WardrobeOverlays.Snapshot((JObject)(design["Aetherform"]??=new JObject()),rows);
@@ -176,7 +182,16 @@ internal sealed partial class WardrobeWindow
         appliedFormPlan=appliedFormState=null;appliedFormSession="";
         form?.Release("Aetherloom.Live");
     }
-    internal void CloseForm(){applications.Cancel();ReleaseLiveForm();}
+    internal void CloseForm()
+    {
+        applications.Cancel();
+        try
+        {
+            var detach=plugin.GetIpcSubscriber<object?>("Aetherform.DetachAppearance.V1");
+            if(detach.HasAction)detach.InvokeAction();else ReleaseLiveForm();
+        }
+        catch(Dalamud.Plugin.Ipc.Exceptions.IpcError){ReleaseLiveForm();}
+    }
     internal void DisposePreviewCollections()=>previewCollections?.Dispose();
     private int previewBindingActor=-1;
     private nint previewBindingAddress;

@@ -238,6 +238,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     }
     internal void AdvanceWork(long now)
     {
+        PollPreparation(now);
         try{saves.Tick(now,Snapshot,PublishSnapshot);}
         catch(Exception ex){Message="Could not save wardrobe changes. Retrying. "+ex.Message;}
         AdvanceImport();
@@ -250,6 +251,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     private void Write()
     {
         ruleNotes.Clear();InvalidateDesignItemIds();
+        editRevision++;
         saves.Changed(Environment.TickCount64);Message="";
     }
     private void Commit(JObject candidate)

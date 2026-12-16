@@ -1,0 +1,60 @@
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json;
+
+namespace Aetherloom;
+
+internal sealed partial class WardrobeWindow
+{
+    private bool preparingOptions;
+    private long nextPrepareCheck;
+    private string prepareMessage="";
+    private int ignoredMorphs;
+    private long editRevision,preparingRevision;
+    public bool PreparingOptions=>preparingOptions;
+    public string PrepareMessage=>prepareMessage+(ignoredMorphs>0?$" {ignoredMorphs} legacy outfit morph overrides retained but ignored. Select them in Appearance.":"");
+    public void PrepareOptions(bool dry)
+    {
+        try
+        {
+            if(preparingOptions){SendPreparation("cancel");return;}
+            if(!LocalReady||!HasCharacter){prepareMessage="Wait for your character and library.";return;}
+            if(!dry)saves.Flush(Snapshot,PublishSnapshot);
+            preparingRevision=editRevision;
+            ignoredMorphs=Plans.Properties().Select(p=>p.Value).OfType<JObject>().Count(p=>
+                !WardrobeAppearance.IsPreset(p)&&p["Aetherform"]?[AppearanceDiscovery.Morph]!=null);
+            var states=new Dictionary<string,JObject>();
+            foreach(var (preset,plan) in AppearanceDiscovery.Requests(Plans))
+            {
+                var state=ResolveForm(plan,preset);
+                if(!state.Properties().Any(p=>!p.Name.StartsWith('$')))continue;
+                var ordered=new JObject(state.Properties().OrderBy(p=>p.Name,StringComparer.Ordinal));
+                states.TryAdd(ordered.ToString(Formatting.None),ordered);
+            }
+            if(states.Count==0){Message=prepareMessage="No Aetherform settings to prepare.";return;}
+            SendPreparation(JsonConvert.SerializeObject(new {dry,states=states.Values}));
+        }
+        catch(Exception ex){preparingOptions=false;Message=prepareMessage=ex.GetBaseException().Message;}
+    }
+    private void SendPreparation(string request)
+    {
+        var endpoint=plugin.GetIpcSubscriber<string,string>("Aetherform.PrepareAppearanceOptions.V1");
+        if(!endpoint.HasFunction)
+        {
+            preparingOptions=false;
+            Message=prepareMessage=request=="status"?"Preparation disconnected. Check Aetherform.":"Aetherform preparation unavailable. Local editing and autosave remain available.";
+            return;
+        }
+        var result=JObject.Parse(endpoint.InvokeFunc(request));
+        preparingOptions=result.Value<bool>("busy");
+        prepareMessage=result.Value<string>("message")??"";
+        if(editRevision!=preparingRevision)prepareMessage+=" Newer edits need Save.";
+        if(!preparingOptions)Message=PrepareMessage;
+    }
+    private void PollPreparation(long now)
+    {
+        if(!preparingOptions||now<nextPrepareCheck)return;
+        nextPrepareCheck=now+250;
+        try{SendPreparation("status");}
+        catch(Exception ex){preparingOptions=false;prepareMessage=ex.GetBaseException().Message;}
+    }
+}

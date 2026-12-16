@@ -117,6 +117,9 @@ internal interface IWardrobe
     bool HasCharacter {get;}
     bool BypassOwnership {get;set;}
     bool Applying=>false;
+    bool PreparingOptions=>false;
+    string PrepareMessage=>"";
+    void PrepareOptions(bool dry){}
     void ApplyToCharacter();
     bool CanCopyPlate=>false;
     string PlateStatus=>"Open Glamour Plate Creation at a dresser or armoire first.";
@@ -588,7 +591,8 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         float plateWidth=ImGui.CalcTextSize("Copy to glamour plate").X+20*S;
         float contextWidth=ImGui.GetContentRegionAvail().X-(plate?plateWidth+ImGui.GetStyle().ItemSpacing.X:0);
         string? rule=wardrobe.DesignRules.FirstOrDefault();
-        WorkspacePanels.Badge(rule==null?"No assignments":(wardrobe.AppearanceMode?"Appearance assignment · ":"Assignment · ")+wardrobe.RuleLabel(rule),"pin",height:28,maxWidth:Math.Max(1,contextWidth));
+        if(wardrobe.PreparingOptions)WorkspacePanels.Badge(wardrobe.PrepareMessage,"pin",height:28,maxWidth:Math.Max(1,contextWidth));
+        else WorkspacePanels.Badge(rule==null?"No assignments":(wardrobe.AppearanceMode?"Appearance assignment · ":"Assignment · ")+wardrobe.RuleLabel(rule),"pin",height:28,maxWidth:Math.Max(1,contextWidth));
         if(wardrobe.DesignRules.Skip(1).Any() && ImGui.IsItemHovered())ImGui.SetTooltip(string.Join("\n",wardrobe.DesignRules.Select(wardrobe.RuleLabel)));
         if(plate){
             ImGui.SameLine();ImGui.SetCursorPosX(ImGui.GetWindowWidth()-ImGui.GetStyle().WindowPadding.X-plateWidth);
@@ -600,7 +604,16 @@ internal sealed partial class WardrobeLayout(IWardrobe wardrobe)
         }
         ImGui.SetCursorPosY(ImGui.GetWindowHeight()-16*S-30*S);
         ImGui.BeginDisabled(!wardrobe.HasCharacter||wardrobe.Selected==Guid.Empty);
-        if(WorkspacePanels.PrimaryButton(wardrobe.Applying?"Applying…":wardrobe.AppearanceMode?"Apply appearance":"Apply to character",new Vector2(Math.Max(80*S,(ImGui.GetContentRegionAvail().X-ImGui.GetStyle().ItemSpacing.X)/2),30*S)))wardrobe.ApplyToCharacter();
+        float actionWidth=Math.Max(60*S,(ImGui.GetContentRegionAvail().X-2*ImGui.GetStyle().ItemSpacing.X-74*S)/2);
+        if(ImGui.Button(wardrobe.PreparingOptions?"Cancel":"Save",new Vector2(74*S,30*S)))wardrobe.PrepareOptions(false);
+        if(ImGui.IsItemHovered())ImGui.SetTooltip(wardrobe.PrepareMessage.Length>0?wardrobe.PrepareMessage:"Save and prepare appearance options. Right-click for analysis.");
+        if(ImGui.BeginPopupContextItem("appearance-save"))
+        {
+            if(!wardrobe.PreparingOptions&&ImGui.MenuItem("Analyse appearance options"))wardrobe.PrepareOptions(true);
+            ImGui.TextWrapped(wardrobe.PrepareMessage);ImGui.EndPopup();
+        }
+        ImGui.SameLine();
+        if(WorkspacePanels.PrimaryButton(wardrobe.Applying?"Applying…":wardrobe.AppearanceMode?"Apply appearance":"Apply to character",new Vector2(actionWidth,30*S)))wardrobe.ApplyToCharacter();
         ImGui.EndDisabled();ImGui.SameLine();ImGui.BeginDisabled(!wardrobe.HasCharacter);
         if(ImGui.Button("Reset character",new Vector2(Math.Max(80*S,ImGui.GetContentRegionAvail().X),30*S)))wardrobe.ResetCharacter();
         ImGui.EndDisabled();

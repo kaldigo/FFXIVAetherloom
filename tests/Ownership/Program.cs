@@ -2,6 +2,16 @@ using Newtonsoft.Json.Linq;
 using System.Text.Json;
 using Aetherloom;
 
+if(args.Length==2&&args[0]=="--analyse-appearance")
+{
+    var input=(JObject)JObject.Parse(File.ReadAllText(args[1]))["Plans"]!;
+    var requests=AppearanceDiscovery.Requests(input).ToArray();
+    var count=requests.Select(pair=>AppearanceDiscovery.Settings(pair.Base,pair.Plan))
+        .Count(x=>x.HasValues);
+    Console.WriteLine($"Scanned {input.Count} plans, found {requests.Length} candidate requests, {count} with managed settings.");
+    return;
+}
+AppearanceDiscoveryChecks.Run();
 CrestChecks.Run();
 FormStateChecks.Run();
 OverlayChecks.Run();
