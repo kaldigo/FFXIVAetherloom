@@ -1,1 +1,1 @@
-Use Save to prepare appearance presets and outfit overrides with Aetherform. Switching prepared looks selects existing Penumbra options. Customize+ comes from the appearance preset. Wardrobe fit mods remain separate.
+Automatically prepares saved appearances and outfit overrides during migration to the unified Aetherform body mod. Use Save to prepare later edits.
