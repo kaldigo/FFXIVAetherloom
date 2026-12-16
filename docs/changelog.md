@@ -1,1 +1,1 @@
-Aetherform testing presets now use the selected appearance race, gender and clan. Choose the testing body in Body shape and adjust skin materials under Body detail. Existing body selections remain available.
+Use Save to prepare appearance presets and outfit overrides with Aetherform. Switching prepared looks selects existing Penumbra options. Customize+ comes from the appearance preset. Wardrobe fit mods remain separate.
