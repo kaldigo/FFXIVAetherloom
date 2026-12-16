@@ -7,7 +7,9 @@ internal sealed partial class WardrobeWindow
 {
     private bool preparingOptions;
     private long nextPrepareCheck,nextMigrationCheck;
-    private readonly HashSet<Guid> attemptedMigrations=[];
+    private readonly Dictionary<Guid,(int Attempts,long RetryAt)> migrationRetries=[];
+    private string? migrationSession;
+    private Guid automaticSource;
 
     // Aetherform owns the migration marker. Wait for both plugins and the
     // local character, independent of whether the editor has been opened.
@@ -20,9 +22,15 @@ internal sealed partial class WardrobeWindow
             var endpoint=plugin.GetIpcSubscriber<string,string>("Aetherform.PrepareAppearanceOptions.V1");
             if(!endpoint.HasFunction)return;
             var response=JObject.Parse(endpoint.InvokeFunc("migration"));
-            if(response.Value<bool>("ready")&&response.Value<bool>("needed")&&
-                Guid.TryParse(response.Value<string>("source"),out var id)&&attemptedMigrations.Add(id))
-                PrepareOptions(false,true);
+            if(!response.Value<bool>("ready")||!Guid.TryParse(response.Value<string>("source"),out var id))return;
+            var session=response.Value<string>("session");
+            if(session!=migrationSession){migrationRetries.Clear();migrationSession=session;}
+            if(!response.Value<bool>("needed")){migrationRetries.Remove(id);return;}
+            var (attempts,retryAt)=migrationRetries.GetValueOrDefault(id);
+            if(attempts>=3||now<retryAt)return;
+            automaticSource=id;
+            migrationRetries[id]=(attempts+1,now+15000L*(attempts+1));
+            PrepareOptions(false,true);
         }
         catch(Exception ex){prepareMessage=ex.GetBaseException().Message;}
     }
@@ -36,7 +44,12 @@ internal sealed partial class WardrobeWindow
     {
         try
         {
-            if(preparingOptions){SendPreparation("cancel");return;}
+            if(preparingOptions)
+            {
+                if(automaticSource!=Guid.Empty)migrationRetries[automaticSource]=(3,long.MaxValue);
+                SendPreparation("cancel");return;
+            }
+            if(!automatic)automaticSource=Guid.Empty;
             if(!LocalReady||!HasCharacter){prepareMessage="Wait for your character and library.";return;}
             if(!dry&&!automatic)saves.Flush(Snapshot,PublishSnapshot);
             preparingRevision=editRevision;
@@ -50,7 +63,12 @@ internal sealed partial class WardrobeWindow
                 var ordered=new JObject(state.Properties().OrderBy(p=>p.Name,StringComparer.Ordinal));
                 states.TryAdd(ordered.ToString(Formatting.None),ordered);
             }
-            if(states.Count==0){Message=prepareMessage="No Aetherform settings to prepare.";return;}
+            if(states.Count==0)
+            {
+                if(automatic)migrationRetries[automaticSource]=(3,long.MaxValue);
+                else Message=prepareMessage="No Aetherform settings to prepare.";
+                return;
+            }
             SendPreparation(JsonConvert.SerializeObject(new {dry,states=states.Values}));
         }
         catch(Exception ex){preparingOptions=false;Message=prepareMessage=ex.GetBaseException().Message;}
