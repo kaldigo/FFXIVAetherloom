@@ -239,6 +239,7 @@ internal sealed partial class WardrobeWindow : Window, IWardrobe
     internal void AdvanceWork(long now)
     {
         PollPreparation(now);
+        MigrateAppearances(now);
         try{saves.Tick(now,Snapshot,PublishSnapshot);}
         catch(Exception ex){Message="Could not save wardrobe changes. Retrying. "+ex.Message;}
         AdvanceImport();

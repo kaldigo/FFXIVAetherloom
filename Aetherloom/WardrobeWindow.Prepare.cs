@@ -6,19 +6,39 @@ namespace Aetherloom;
 internal sealed partial class WardrobeWindow
 {
     private bool preparingOptions;
-    private long nextPrepareCheck;
+    private long nextPrepareCheck,nextMigrationCheck;
+    private readonly HashSet<Guid> attemptedMigrations=[];
+
+    // Aetherform owns the migration marker. Wait for both plugins and the
+    // local character, independent of whether the editor has been opened.
+    private void MigrateAppearances(long now)
+    {
+        if(now<nextMigrationCheck||preparingOptions||!LocalReady||!HasCharacter)return;
+        nextMigrationCheck=now+5000;
+        try
+        {
+            var endpoint=plugin.GetIpcSubscriber<string,string>("Aetherform.PrepareAppearanceOptions.V1");
+            if(!endpoint.HasFunction)return;
+            var response=JObject.Parse(endpoint.InvokeFunc("migration"));
+            if(response.Value<bool>("ready")&&response.Value<bool>("needed")&&
+                Guid.TryParse(response.Value<string>("source"),out var id)&&attemptedMigrations.Add(id))
+                PrepareOptions(false,true);
+        }
+        catch(Exception ex){prepareMessage=ex.GetBaseException().Message;}
+    }
     private string prepareMessage="";
     private int ignoredMorphs;
     private long editRevision,preparingRevision;
     public bool PreparingOptions=>preparingOptions;
     public string PrepareMessage=>prepareMessage+(ignoredMorphs>0?$" {ignoredMorphs} legacy outfit morph overrides retained but ignored. Select them in Appearance.":"");
-    public void PrepareOptions(bool dry)
+    public void PrepareOptions(bool dry)=>PrepareOptions(dry,false);
+    private void PrepareOptions(bool dry,bool automatic)
     {
         try
         {
             if(preparingOptions){SendPreparation("cancel");return;}
             if(!LocalReady||!HasCharacter){prepareMessage="Wait for your character and library.";return;}
-            if(!dry)saves.Flush(Snapshot,PublishSnapshot);
+            if(!dry&&!automatic)saves.Flush(Snapshot,PublishSnapshot);
             preparingRevision=editRevision;
             ignoredMorphs=Plans.Properties().Select(p=>p.Value).OfType<JObject>().Count(p=>
                 !WardrobeAppearance.IsPreset(p)&&p["Aetherform"]?[AppearanceDiscovery.Morph]!=null);
