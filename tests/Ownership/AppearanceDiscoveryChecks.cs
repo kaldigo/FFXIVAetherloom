@@ -12,7 +12,15 @@ internal static class AppearanceDiscoveryChecks
         plans["clothes"]=new JObject{["Equipment"]=new JObject(),["GearSettings"]=new JObject{["5"]="ignore"}};
         plans["override"]=new JObject{["Aetherform"]=new JObject{["customise:preset"]="ignored",["nail:Finger1"]="#000000"}};
         plans["linked"]=new JObject{["BaseDesign"]=first,["Aetherform"]=new JObject{["shape:motion:7"]="soft"}};
+        plans[first]!["Customize"]=JObject.Parse("""{"HairColor":{"Apply":true,"Value":10},"SkinColor":{"Apply":true,"Value":7}}""");
+        plans["hair"]=JObject.Parse("""{"Customize":{"HairColor":{"Apply":true,"Value":40},"Highlights":{"Apply":true,"Value":128},"HighlightsColor":{"Apply":false,"Value":20}}}""");
         var original=plans.DeepClone();
+        var variants=AppearanceDiscovery.Requests(plans,true).Where(x=>x.Plan==plans["hair"]).ToArray();
+        var colors=new JObject();
+        AppearanceDiscovery.SkinInputs(colors,(JObject)plans[first]!, (JObject)plans["hair"]!);
+        if(variants.Length!=3||colors.Value<string>("$hair")!="40"||colors.Value<string>("$skin")!="7"||
+            colors.Value<string>("$highlights")!="128"||colors["$highlight"]!=null)
+            throw new Exception("Baked hair override discovery or effective customization failed.");
         var inputs=AppearanceDiscovery.Requests(plans).ToList();
         if(inputs.Count!=6||inputs.Any(x=>x.Plan==plans["clothes"]))throw new Exception("Unexpected preparation request.");
         foreach(var (preset,plan) in inputs)

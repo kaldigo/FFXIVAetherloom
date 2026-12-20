@@ -57,8 +57,11 @@ internal sealed partial class WardrobeWindow
             foreach(var field in new[]{"Gender","Clan"})
                 result["$"+field.ToLowerInvariant()]=(preset?["Customize"]?[field]?.Value<int>("Value")??plan["Customize"]?[field]?.Value<int>("Value")??visible[field]?.Value<int>("Value")??-1).ToString();
         }
+        if(result.Properties().Any(p=>!p.Name.StartsWith('$'))&&SkinBaking)
+            AppearanceDiscovery.SkinInputs(result,preset,plan);
         return result;
     }
+    private bool SkinBaking=>(form??=new(plugin)).Capabilities().Value<bool?>("SkinBaking")==true;
     private void IndexAppearanceBases()
     {
         bases.Clear();foreach(var entry in library.Values.Where(d=>IsAppearance(d.Id)))bases[entry.Id]=entry;

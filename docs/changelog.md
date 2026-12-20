@@ -1,1 +1,1 @@
-Retries automatic appearance preparation when Aetherform becomes ready, including after installation or a plugin reload.
+Save now prepares baked skin options for linked hair and highlight colours, including outfit overrides, when experimental skin baking is enabled in Aetherform. Interactive previews still use the shader by default.

@@ -14,7 +14,15 @@ internal static class AppearanceDiscovery
 
     // A linked appearance is fixed. Unlinked overrides must work with manual
     // selection, any assignment winner and the no-base case.
-    internal static IEnumerable<(JObject? Base,JObject Plan)> Requests(JObject plans)
+    internal static void SkinInputs(JObject result,JObject? preset,JObject plan)
+    {
+        var effective=WardrobeBase.Compose(preset?["Customize"] as JObject,plan["Customize"] as JObject??new());
+        foreach(var (field,key) in new[]{("SkinColor","$skin"),("HairColor","$hair"),
+            ("Highlights","$highlights"),("HighlightsColor","$highlight"),("Gender","$gender"),("Clan","$clan"),("Race","$race")})
+            if(effective[field]?["Value"] is JValue value)result[key]=value.ToString();
+    }
+
+    internal static IEnumerable<(JObject? Base,JObject Plan)> Requests(JObject plans,bool bake=false)
     {
         var all=plans.Properties().Where(p=>p.Value is JObject).ToArray();
         var presets=all.Where(p=>WardrobeAppearance.IsPreset((JObject)p.Value)).ToArray();
@@ -25,7 +33,9 @@ internal static class AppearanceDiscovery
             if(WardrobeAppearance.IsPreset(plan))continue;
             bool layout=plan["Customize"] is JObject look&&new[]{"Race","Gender","Clan"}.Any(k=>look[k]?["Apply"]?.Value<bool>()==true);
             bool settings=plan["Aetherform"] is JObject state&&state.Properties().Any(p=>p.Name!=Morph);
-            if(!settings&&!layout)continue;
+            bool linkedColour=bake&&plan["Customize"] is JObject edits&&new[]{"HairColor","Highlights","HighlightsColor"}
+                .Any(k=>edits[k]?.Value<bool>("Apply")==true);
+            if(!settings&&!layout&&!linkedColour)continue;
             if(WardrobeAppearance.Id(plan["BaseDesign"]) is {} id&&plans[id.ToString()] is JObject linked&&WardrobeAppearance.IsPreset(linked))
                 yield return (linked,plan);
             else

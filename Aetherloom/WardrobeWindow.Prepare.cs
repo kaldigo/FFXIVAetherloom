@@ -56,7 +56,7 @@ internal sealed partial class WardrobeWindow
             ignoredMorphs=Plans.Properties().Select(p=>p.Value).OfType<JObject>().Count(p=>
                 !WardrobeAppearance.IsPreset(p)&&p["Aetherform"]?[AppearanceDiscovery.Morph]!=null);
             var states=new Dictionary<string,JObject>();
-            foreach(var (preset,plan) in AppearanceDiscovery.Requests(Plans))
+            foreach(var (preset,plan) in AppearanceDiscovery.Requests(Plans,SkinBaking))
             {
                 var state=ResolveForm(plan,preset);
                 if(!state.Properties().Any(p=>!p.Name.StartsWith('$')))continue;
